@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
@@ -114,15 +115,34 @@ public class MerchantController extends BaseController {
         Long todayUser = memberService.getActiveUserCount(staffInfo.getMerchantId(), staffInfo.getStoreId(), beginTime, endTime);
         outParams.put("todayUser", todayUser);
 
+        // 较昨日同时段：昨日 00:00:00 ~ 昨日当前时刻，与今日同口径统计后取差值
+        Calendar yesterday = Calendar.getInstance();
+        yesterday.add(Calendar.DAY_OF_MONTH, -1);
+        Date yesterdayEnd = yesterday.getTime();
+        yesterday.set(Calendar.HOUR_OF_DAY, 0);
+        yesterday.set(Calendar.MINUTE, 0);
+        yesterday.set(Calendar.SECOND, 0);
+        yesterday.set(Calendar.MILLISECOND, 0);
+        Date yesterdayBegin = yesterday.getTime();
+        BigDecimal yesterdayPayMoney = orderService.getPayMoney(staffInfo.getMerchantId(), staffInfo.getStoreId(), yesterdayBegin, yesterdayEnd);
+        Long yesterdayTodayUser = memberService.getActiveUserCount(staffInfo.getMerchantId(), staffInfo.getStoreId(), yesterdayBegin, yesterdayEnd);
+        BigDecimal yesterdayOrderCount = orderService.getOrderCount(staffInfo.getMerchantId(), staffInfo.getStoreId(), yesterdayBegin, yesterdayEnd);
+        outParams.put("yesterdayPayMoney", yesterdayPayMoney);
+        outParams.put("yesterdayTodayUser", yesterdayTodayUser);
+        outParams.put("yesterdayOrderCount", yesterdayOrderCount);
+        outParams.put("payMoneyDiff", (payMoney == null ? BigDecimal.ZERO : payMoney).subtract(yesterdayPayMoney == null ? BigDecimal.ZERO : yesterdayPayMoney));
+        outParams.put("todayUserDiff", (todayUser == null ? 0L : todayUser) - (yesterdayTodayUser == null ? 0L : yesterdayTodayUser));
+        outParams.put("orderCountDiff", (orderCount == null ? BigDecimal.ZERO : orderCount).subtract(yesterdayOrderCount == null ? BigDecimal.ZERO : yesterdayOrderCount));
+
         // 今日待核销订单数量（已支付、到店自提、未核销的实物订单，口径与商户端订单列表dataType=todo一致）
         Long todoOrderCount = orderService.getTodoOrderCount(staffInfo.getMerchantId(), staffInfo.getStoreId(), beginTime, endTime);
         outParams.put("todoOrderCount", todoOrderCount);
 
-        // 今日待售后审核数量（待审核的售后单，口径与商户端售后列表status=1一致）
+        // 待审核售后数量（全部待审核售后单，用于首页角标，口径与商户端售后列表status=1一致）
         Long refundTodoCount = refundService.getRefundTodoCount(staffInfo.getMerchantId(), staffInfo.getStoreId(), beginTime, endTime);
         outParams.put("refundTodoCount", refundTodoCount);
 
-        // 今日预约数量（今日提交的预约单，口径与商户端预约列表一致）
+        // 待确认预约数量（全部 status=A 的预约单，用于首页角标）
         Long bookTodoCount = bookItemService.getBookCount(staffInfo.getMerchantId(), staffInfo.getStoreId(), beginTime, endTime);
         outParams.put("bookTodoCount", bookTodoCount);
 
