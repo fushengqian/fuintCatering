@@ -6,12 +6,25 @@
       <view class="header-backdrop">
         <image class="image" src="/static/order/refund-bg.png"></image>
       </view>
-      <view class="header-state">
-        <text class="f-32 col-f" v-if="detail.status == RefundStatusEnum.A.key">{{RefundStatusEnum.A.name}}</text>
-        <text class="f-32 col-f" v-if="detail.status == RefundStatusEnum.B.key">{{RefundStatusEnum.B.name}}</text>
-        <text class="f-32 col-f" v-if="detail.status == RefundStatusEnum.C.key">{{RefundStatusEnum.C.name}}</text>
-        <text class="f-32 col-f" v-if="detail.status == RefundStatusEnum.D.key">{{RefundStatusEnum.D.name}}</text>
-        <text class="f-32 col-f" v-if="detail.status == RefundStatusEnum.E.key">{{RefundStatusEnum.E.name}}</text>
+      <view class="header-inner dis-flex flex-y-center">
+        <view class="status-icon">
+          <!-- 已同意 / 已完成：对勾 -->
+          <view v-if="statusStyle == 'done'" class="icon-tick"></view>
+          <!-- 已拒绝 / 已取消：叉号 -->
+          <view v-else-if="statusStyle == 'close'" class="icon-cross">
+            <view class="cross-line"></view>
+            <view class="cross-line cross-line--2"></view>
+          </view>
+          <!-- 待审核：时钟 -->
+          <view v-else class="icon-clock">
+            <view class="clock-hand clock-hand--hour"></view>
+            <view class="clock-hand clock-hand--minute"></view>
+          </view>
+        </view>
+        <view class="status-info flex-box">
+          <text class="status-title col-f">{{ statusName }}</text>
+          <text class="status-tips">{{ statusTips }}</text>
+        </view>
       </view>
     </view>
 
@@ -130,18 +143,20 @@
     <form @submit="onSubmit()">
       <view class="detail-express b-f m-top20">
         <view class="form-group dis-flex flex-y-center">
+          <view class="field">状态：</view>
           <view class="flex-box">
             <picker mode="selector" :range="statusData" range-key="name" :value="selectedStatusIndex" @change="handlePickerChange">
               <view class="picker">
-                状态：{{ statusData[selectedStatusIndex].name }}
+                <text class="picker-value">{{ statusData[selectedStatusIndex].name }}</text>
+                <view class="picker-arrow"></view>
                </view>
              </picker>
           </view>
         </view>
-        <view class="form-group dis-flex flex-y-center">
+        <view class="form-group form-group--textarea dis-flex">
           <view class="field">备注：</view>
           <view class="flex-box">
-            <input class="input" v-model="remark" placeholder="请填写备注信息"></input>
+            <textarea class="textarea" v-model="remark" placeholder="请填写备注信息" placeholder-style="color:#bbb" :maxlength="500"></textarea>
           </view>
         </view>
       </view>
@@ -180,6 +195,33 @@
         status: '',
         // 按钮禁用
         disabled: false
+      }
+    },
+
+    computed: {
+
+      // 状态名称
+      statusName() {
+        const status = this.detail.status
+        return status && RefundStatusEnum[status] ? RefundStatusEnum[status].name : ''
+      },
+
+      // 状态图标：pending(时钟) / done(对勾) / close(叉号)
+      statusStyle() {
+        const styles = { A: 'pending', B: 'done', C: 'close', D: 'close', E: 'done' }
+        return styles[this.detail.status] || 'pending'
+      },
+
+      // 状态说明（商户视角）
+      statusTips() {
+        const tips = {
+          A: '请尽快审核并处理该售后申请',
+          B: '已同意售后，等待买家寄回商品',
+          C: '该售后申请已被拒绝',
+          D: '买家已取消售后申请',
+          E: '售后已完成，退款按原支付方式退回'
+        }
+        return tips[this.detail.status] || ''
       }
     },
 
@@ -276,8 +318,10 @@
   // 顶部状态栏
   .detail-header {
     position: relative;
+    box-sizing: border-box;
     width: 100%;
     height: 140rpx;
+    padding: 0 30rpx;
 
     .header-backdrop {
       position: absolute;
@@ -293,11 +337,105 @@
     }
   }
 
-  .header-state {
+  .header-inner {
+    position: relative;
     z-index: 1;
-    padding: 20rpx 0rpx 30rpx 20rpx;
-    font-size: 60rpx;
+    width: 100%;
+  }
+
+  // 状态图标（纯 CSS 绘制，不依赖 iconfont 字体加载）
+  .status-icon {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 96rpx;
+    height: 96rpx;
+    margin-right: 24rpx;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .22);
+  }
+
+  // 对勾
+  .icon-tick {
+    width: 36rpx;
+    height: 20rpx;
+    margin-top: -8rpx;
+    border-left: 7rpx solid #fff;
+    border-bottom: 7rpx solid #fff;
+    border-radius: 2rpx;
+    transform: rotate(-45deg);
+  }
+
+  // 叉号
+  .icon-cross {
+    position: relative;
+    width: 36rpx;
+    height: 36rpx;
+  }
+
+  .cross-line {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 100%;
+    height: 7rpx;
+    margin-top: -3rpx;
+    border-radius: 4rpx;
+    background: #fff;
+    transform: rotate(45deg);
+  }
+
+  .cross-line--2 {
+    transform: rotate(-45deg);
+  }
+
+  // 时钟
+  .icon-clock {
+    position: relative;
+    box-sizing: border-box;
+    width: 40rpx;
+    height: 40rpx;
+    border: 5rpx solid #fff;
+    border-radius: 50%;
+  }
+
+  .clock-hand {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    background: #fff;
+    border-radius: 3rpx;
+  }
+
+  .clock-hand--hour {
+    width: 5rpx;
+    height: 12rpx;
+    margin: -12rpx 0 0 -2rpx;
+  }
+
+  .clock-hand--minute {
+    width: 10rpx;
+    height: 5rpx;
+    margin: -2rpx 0 0 0;
+  }
+
+  .status-info {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .status-title {
+    font-size: 36rpx;
     font-weight: bold;
+    line-height: 1.3;
+  }
+
+  .status-tips {
+    margin-top: 8rpx;
+    font-size: 24rpx;
+    line-height: 1.4;
+    color: rgba(255, 255, 255, .85);
   }
 
   /* 商品详情 */
@@ -405,12 +543,69 @@
   }
 
   .form-group {
-    height: 60rpx;
+    min-height: 60rpx;
     margin: 14rpx 0;
+
+    .field {
+      flex-shrink: 0;
+      font-size: 28rpx;
+      color: #333;
+    }
 
     .input {
       height: 100%;
       font-size: 28rpx;
+    }
+
+    // 状态下拉：边框 + 向下箭头，明确可点击
+    .picker {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-sizing: border-box;
+      height: 72rpx;
+      padding: 0 20rpx;
+      border: 1rpx solid #e5e5e5;
+      border-radius: 8rpx;
+      background: #fff;
+      font-size: 28rpx;
+      color: #333;
+    }
+
+    .picker-value {
+      flex: 1;
+    }
+
+    .picker-arrow {
+      flex-shrink: 0;
+      width: 16rpx;
+      height: 16rpx;
+      margin-top: -8rpx;
+      border-right: 4rpx solid #999;
+      border-bottom: 4rpx solid #999;
+      transform: rotate(45deg);
+    }
+
+    // 备注：多行输入框，明显边框
+    .textarea {
+      box-sizing: border-box;
+      display: block;
+      width: 100%;
+      height: 160rpx;
+      padding: 16rpx 20rpx;
+      border: 1rpx solid #e5e5e5;
+      border-radius: 8rpx;
+      background: #fff;
+      font-size: 28rpx;
+      line-height: 1.5;
+    }
+  }
+
+  .form-group--textarea {
+    align-items: flex-start;
+
+    .field {
+      padding-top: 20rpx;
     }
   }
 

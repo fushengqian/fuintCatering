@@ -14,6 +14,7 @@ import com.fuint.common.service.SendSmsService;
 import com.fuint.common.service.WeixinService;
 import com.fuint.common.util.CommonUtil;
 import com.fuint.common.util.DateUtil;
+import com.fuint.common.util.TransactionUtils;
 import com.fuint.framework.annoation.OperationServiceLog;
 import com.fuint.framework.exception.BusinessCheckException;
 import com.fuint.framework.pagination.PaginationResponse;
@@ -172,43 +173,55 @@ public class PointServiceImpl extends ServiceImpl<MtPointMapper, MtPoint> implem
         }
 
         MtUser mtUser = mtUserMapper.selectById(mtPoint.getUserId());
+        if (mtUser == null || mtUser.getPoint() == null) {
+            throw new BusinessCheckException("会员不存在，积分变更失败");
+        }
         Integer newAmount = mtUser.getPoint() + mtPoint.getAmount();
         if (newAmount < 0) {
-            return;
+            logger.error("会员积分不足: userId={}, 当前积分={}, 变动={}", mtUser.getId(), mtUser.getPoint(), mtPoint.getAmount());
+            throw new BusinessCheckException("会员积分不足，操作失败");
         }
-        mtUser.setPoint(newAmount);
         if (mtUser.getStoreId() != null) {
             mtPoint.setStoreId(mtUser.getStoreId());
         }
         mtPoint.setMerchantId(mtUser.getMerchantId());
-        int result = mtUserMapper.updateById(mtUser);
+        // 原子更新积分（POINT = POINT + 变动值），防止并发丢失更新
+        int result = mtUserMapper.updatePoint(mtUser.getId(), mtPoint.getAmount());
         if (result <= 0) {
             throw new BusinessCheckException("会员积分修改失败");
         }
+        mtUser.setPoint(newAmount);
         mtPointMapper.insert(mtPoint);
 
-        try {
-            List<String> mobileList = new ArrayList<>();
-            mobileList.add(mtUser.getMobile());
-            Map<String, String> params = new HashMap<>();
-            String action = "";
-            if (mtPoint.getAmount() > 0) {
-                action = "+";
+        // 短信与订阅消息属于外部 HTTP 调用，放到事务提交之后执行，避免长时间占用 mt_user 行锁
+        TransactionUtils.runAfterCommit(() -> {
+            try {
+                List<String> mobileList = new ArrayList<>();
+                mobileList.add(mtUser.getMobile());
+                Map<String, String> smsParams = new HashMap<>();
+                String action = "";
+                if (mtPoint.getAmount() > 0) {
+                    action = "+";
+                }
+                smsParams.put("amount", action + mtPoint.getAmount().toString());
+                smsParams.put("balance", mtUser.getPoint().toString());
+                sendSmsService.sendSms(mtUser.getMerchantId(), "points-change", mobileList, smsParams);
+            } catch (Exception e) {
+                logger.error("积分变动短信发送失败:{}", e.getMessage());
             }
-            params.put("amount", action + mtPoint.getAmount().toString());
-            params.put("balance", mtUser.getPoint().toString());
-            sendSmsService.sendSms(mtUser.getMerchantId(), "points-change", mobileList, params);
-        } catch (Exception e) {
-            logger.error("积分变动短信发送失败:{}", e.getMessage());
-        }
 
-        // 发送小程序订阅消息
-        Map<String, Object> params = new HashMap<>();
-        String dateTime = DateUtil.formatDate(Calendar.getInstance().getTime(), "yyyy-MM-dd HH:mm");
-        params.put("amount", mtPoint.getAmount());
-        params.put("time", dateTime);
-        params.put("remark", "您的积分发生了变动，请留意~");
-        weixinService.sendSubscribeMessage(mtPoint.getMerchantId(), mtPoint.getUserId(), mtUser.getOpenId(), WxMessageEnum.POINT_CHANGE.getKey(), "pages/user/index", params, new Date());
+            // 发送小程序订阅消息
+            try {
+                Map<String, Object> params = new HashMap<>();
+                String dateTime = DateUtil.formatDate(Calendar.getInstance().getTime(), "yyyy-MM-dd HH:mm");
+                params.put("amount", mtPoint.getAmount());
+                params.put("time", dateTime);
+                params.put("remark", "您的积分发生了变动，请留意~");
+                weixinService.sendSubscribeMessage(mtPoint.getMerchantId(), mtPoint.getUserId(), mtUser.getOpenId(), WxMessageEnum.POINT_CHANGE.getKey(), "pages/user/index", params, new Date());
+            } catch (Exception e) {
+                logger.error("积分变动订阅消息发送失败:{}", e.getMessage());
+            }
+        });
     }
 
     /**

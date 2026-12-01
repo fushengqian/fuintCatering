@@ -18,9 +18,6 @@
           <button class="button btn-normal" @click.stop="getUserProfile">授权登录</button>
         </view>
     </view>
-    <view class="no-login-btn">
-      <button class="button btn-normal" @click="cancelLogin">暂不登录</button>
-    </view>
     <view class="privacy">
         <label @click="privacyChange"><checkbox :checked="agreePrivacy" value="agree" color="#fa2209" style="transform:scale(0.7)"/>已阅读并同意</label>
         <text class="privacy-ptl" @click="openPrivacy(1)">《隐私协议》</text>
@@ -28,6 +25,8 @@
         <wx-privacy ref="popPrivacy" @agree="handleAgree" :title="protocolTitle" :subDesc="protocolSubDesc" @disagree="handleDisagree"></wx-privacy>
     </view>
     
+  <view class="no-login-btn">
+    <text class="no-login-text" @click="cancelLogin">暂不登录</text>
   </view>
 </template>
 
@@ -268,17 +267,15 @@
 
 
   .no-login-btn {
-    margin-top: 24rpx;
-    padding: 0 20rpx;
+    margin-top: 56rpx;
+    text-align: center;
 
-    .button {
-      height: 88rpx;
-      line-height: 88rpx;
-      background: #dfdfdf;
-      color: #fff;
-      font-size: 30rpx;
-      border-radius: 12rpx;
-      text-align: center;
+    .no-login-text {
+      display: inline-block;
+      padding: 12rpx 30rpx;
+      font-size: 26rpx;
+      line-height: 1.4;
+      color: #999;
     }
   }
   

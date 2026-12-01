@@ -11,7 +11,7 @@
         </view>
     </view>
     <view class="no-login-btn">
-      <button class="button btn-normal" @click="handleCancel">暂不登录</button>
+      <text class="no-login-text" @click="handleCancel">暂不登录</text>
     </view>
   </view>
 </template>
@@ -152,16 +152,15 @@
     }
   }
   .no-login-btn {
-    margin-top: 24rpx;
-    padding: 0 20rpx;
-    .button {
-      height: 88rpx;
-      line-height: 88rpx;
-      background: #dfdfdf;
-      color: #fff;
-      font-size: 30rpx;
-      border-radius: 12rpx;
-      text-align: center;
+    margin-top: 56rpx;
+    text-align: center;
+
+    .no-login-text {
+      display: inline-block;
+      padding: 12rpx 30rpx;
+      font-size: 26rpx;
+      line-height: 1.4;
+      color: #999;
     }
   }
 </style>

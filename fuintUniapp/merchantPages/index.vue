@@ -353,12 +353,12 @@
     border-radius: 100rpx;
     white-space: nowrap;
     font-size: 20rpx;
-    line-height: 1.2;
-    padding: 6rpx 14rpx;
+    line-height: 1.3;
+    padding: 8rpx 18rpx;
     .badge-arrow {
       font-size: 20rpx;
       font-weight: bold;
-      margin-right: 4rpx;
+      margin-right: 6rpx;
     }
     &.is-up {
       background: rgba(250, 34, 9, .1);
@@ -378,8 +378,10 @@
     position: absolute;
     right: 16rpx;
     top: 0;
+    padding: 8rpx 18rpx;
     &.is-up, &.is-down, &.is-flat {
-      background: rgba(255, 255, 255, .18);
+      background: rgba(255, 255, 255, .22);
+      border: 1rpx solid rgba(255, 255, 255, .28);
     }
     &.is-up { color: #ffe9a8; }
     &.is-down { color: #ffd9d9; }
@@ -391,8 +393,8 @@
     top: 0;
     right: 6rpx;
     font-size: 18rpx;
-    padding: 3rpx 8rpx;
-    transform: scale(.88);
+    padding: 5rpx 12rpx;
+    transform: scale(.9);
     transform-origin: right top;
     .badge-arrow { font-size: 18rpx; }
   }
@@ -586,17 +588,21 @@
 
       .order-badge {
         position: absolute;
-        top: 0;
-        right: 55rpx;
-        font-size: 22rpx;
+        top: -2rpx;
+        right: 50rpx;
+        font-size: 20rpx;
+        font-weight: 600;
         background: #fa2209;
         text-align: center;
-        line-height: 28rpx;
+        line-height: 32rpx;
         color: #fff;
-        border-radius: 100%;
-        min-height: 30rpx;
-        min-width: 30rpx;
-        padding: 1rpx;
+        border-radius: 100rpx;
+        min-height: 32rpx;
+        min-width: 32rpx;
+        padding: 0 10rpx;
+        box-sizing: border-box;
+        border: 2rpx solid #fff;
+        box-shadow: 0 2rpx 6rpx rgba(250, 34, 9, .25);
       }
     }
   }
