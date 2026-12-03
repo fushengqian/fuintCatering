@@ -169,7 +169,8 @@
   const orderNavbar = [
     { id: 'all', name: '全部订单', icon: 'qpdingdan' },
     { id: 'toPay', name: '待支付', icon: 'daifukuan', count: 0 },
-    { id: 'paid', name: '已支付', icon: 'daishouhuo', count: 0 }
+    { id: 'paid', name: '已支付', icon: 'daishouhuo', count: 0 },
+    { id: 'comment', name: '待评价', icon: 'xihuan', count: 0 }
   ]
 
   /**
@@ -775,9 +776,16 @@
       orderItems() {
         const app = this
         const comp = app.getComp('orderEntry')
-        // 订单页支持的 Tab 值: all / toPay / paid / cancel
-        const statusMap = { all: 'all', waitPay: 'toPay', toPay: 'toPay', paid: 'paid', cancel: 'cancel' }
-        const items = (comp && comp.data && comp.data.items) ? comp.data.items : orderNavbar
+        // 订单页支持的 Tab 值: all / toPay / paid / comment / cancel
+        const statusMap = { all: 'all', waitPay: 'toPay', toPay: 'toPay', paid: 'paid', cancel: 'cancel', comment: 'comment', toComment: 'comment', waitComment: 'comment' }
+        let items = (comp && comp.data && comp.data.items) ? comp.data.items : orderNavbar
+        // 兼容旧装修配置：未配置"待评价"时自动补一项，避免入口丢失
+        if (items !== orderNavbar && !items.some(item => {
+          const raw = item.status || item.id
+          return raw === 'comment' || raw === 'toComment' || raw === 'waitComment' || (item.name || '').indexOf('评价') > -1
+        })) {
+          items = items.concat([{ name: '待评价', icon: 'el-icon-star', status: 'comment', url: '' }])
+        }
         return items.map(item => {
           // 兼容后台配置(status)与本地默认(id)两种取值, 映射失败则原样保留
           const raw = item.status || item.id
@@ -1117,7 +1125,7 @@
     border: 2rpx #f5f5f5 solid;
     &-item {
       position: relative;
-      width: 33%;
+      width: 25%;
       .item-icon {
         text-align: center;
         margin: 0 auto;
@@ -1137,7 +1145,7 @@
       .order-badge {
         position: absolute;
         top: 0;
-        right: 58rpx;
+        right: 26rpx;
         font-size: 20rpx;
         background: #fa5151;
         text-align: center;

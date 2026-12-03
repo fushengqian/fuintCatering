@@ -20,7 +20,7 @@
             <text class="goods-limit" v-if="item.exchangeLimit > 0">每人限兑{{ item.exchangeLimit }}件</text>
           </view>
         </view>
-        <view class="goods-btn">兑换</view>
+        <view class="goods-btn" :class="{ 'is-disabled': !item.canExchange }" @click.stop="onExchange(item)">{{ item.btnText }}</view>
       </view>
     </view>
     <empty v-if="!goodsList.length" :isLoading="isLoading" :custom-style="{ padding: '180rpx 50rpx' }" tips="暂无可兑换的商品~" />
@@ -51,8 +51,17 @@
 
     computed: {
       // 兑换商品列表，v-for 不直接使用带括号的表达式，避免小程序事件参数解析异常
+      // 按钮状态在 Vue 层算好，小程序 wxml 模板不支持调用方法
       goodsList() {
-        return (this.list && this.list.content) ? this.list.content : []
+        const myPoint = Number(this.userInfo.point || 0)
+        const list = (this.list && this.list.content) ? this.list.content : []
+        return list.map(item => {
+          const canExchange = myPoint >= Number(item.pointPrice || 0)
+          return Object.assign({}, item, {
+            canExchange: canExchange,
+            btnText: canExchange ? '立即兑换' : '积分不足'
+          })
+        })
       }
     },
 
@@ -110,6 +119,15 @@
             })
             .catch(() => resolve(null))
         })
+      },
+
+      // 兑换按钮：积分不足时拦截，积分足够时进入商品详情继续兑换
+      onExchange(item) {
+        if (!item.canExchange) {
+          uni.showToast({ title: '积分不足，无法兑换', icon: 'none' })
+          return
+        }
+        this.onTargetDetail(item.id)
       },
 
       // 跳转商品详情
@@ -216,5 +234,9 @@
     color: #FFFFFF;
     font-size: 26rpx;
     background: $fuint-theme;
+    &.is-disabled {
+      background: #cccccc;
+      color: #ffffff;
+    }
   }
 </style>

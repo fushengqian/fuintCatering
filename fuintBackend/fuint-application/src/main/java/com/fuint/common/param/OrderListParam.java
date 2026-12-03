@@ -38,7 +38,7 @@ public class OrderListParam extends PageParam implements Serializable {
     @Schema(description="核销状态")
     private String confirmStatus;
 
-    @Schema(description="数据类型，1）toPay：待支付；2）paid：已支付；3）cancel：已取消")
+    @Schema(description="数据类型，1）toPay：待支付；2）paid：已支付；3）cancel：已取消；4）comment：待评价")
     private String dataType;
 
     @Schema(description="支付类型")

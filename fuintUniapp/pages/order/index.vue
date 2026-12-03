@@ -63,6 +63,7 @@
                 <text class="time">{{ item.createTime }}</text>
             </view>
             <view class="btn-group">
+                <view v-if="isCommentTab" class="btn-item" @click="handleComment(item.id)">去评价</view>
                 <view class="btn-item" @click="handleTargetDetail(item.id)">详情</view>
             </view>
           </view>
@@ -109,6 +110,9 @@
   }, {
     name: `已支付`,
     value: 'paid'
+  }, {
+    name: `待评价`,
+    value: 'comment'
   }, {
     name: `已取消`,
     value: 'cancel'
@@ -249,6 +253,19 @@
       // 跳转到订单详情页
       handleTargetDetail(orderId) {
         this.$navTo('pages/order/detail', { orderId })
+      },
+
+      // 跳转评价页面
+      handleComment(orderId) {
+        this.$navTo('subPages/comment/index', { orderId })
+      }
+    },
+
+    computed: {
+      // 当前是否为待评价 Tab（小程序模板不直接调用方法）
+      isCommentTab() {
+        const tab = this.tabs[this.curTab]
+        return !!tab && tab.value === 'comment'
       }
     }
 

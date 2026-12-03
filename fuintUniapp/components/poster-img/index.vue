@@ -68,7 +68,7 @@
         visible: false,
         posterImage: '',
         canvasWidth: 300,
-        canvasHeight: 620,
+        canvasHeight: 560,
         qrCodePath: '',
         // 系统信息
         systemInfo: null,
@@ -149,7 +149,7 @@
         const pr = this.pixelRatio || 1
         // Canvas 实际绘制分辨率 = 显示尺寸 × 设备像素比，确保 H5 端高清
         this.canvasWidth = 300 * scale * pr
-        this.canvasHeight = 620 * scale * pr
+        this.canvasHeight = 560 * scale * pr
 
         // 先获取二维码
         uni.showLoading({ title: '生成海报中...' })
@@ -251,7 +251,7 @@
         // 顶部白色装饰圆
         ctx.setFillStyle('rgba(255,255,255,0.15)')
         ctx.beginPath()
-        ctx.arc(cw * 0.85, 30 * scale, 60 * scale, 0, 2 * Math.PI)
+        ctx.arc(cw * 0.85, 25 * scale, 60 * scale, 0, 2 * Math.PI)
         ctx.fill()
 
         // 底部白色装饰圆
@@ -262,9 +262,9 @@
 
         // 主内容区 - 白色卡片
         const cardX = 15 * scale
-        const cardY = 60 * scale
+        const cardY = 50 * scale
         const cardW = cw - 30 * scale
-        const cardH = ch - 140 * scale
+        const cardH = ch - 120 * scale
 
         // 卡片阴影
         ctx.setFillStyle('rgba(0,0,0,0.15)')
@@ -283,15 +283,15 @@
         ctx.setFontSize(20 * scale)
         ctx.setTextAlign('center')
         const appName = config.name || 'fuint会员系统'
-        ctx.fillText(appName, cw / 2, cardY + 45 * scale)
+        ctx.fillText(appName, cw / 2, cardY + 38 * scale)
 
         // subtitle
         ctx.setFillStyle(this.themeColor || getThemePrimary())
         ctx.setFontSize(16 * scale)
-        ctx.fillText('邀请你一起加入', cw / 2, cardY + 75 * scale)
+        ctx.fillText('邀请你一起加入', cw / 2, cardY + 64 * scale)
 
         // 分隔线
-        const lineY = cardY + 95 * scale
+        const lineY = cardY + 82 * scale
         ctx.setStrokeStyle('#eeeeee')
         ctx.setLineWidth(1)
         ctx.beginPath()
@@ -301,15 +301,15 @@
 
         // 特性描述
         const features = ['品质服务 · 值得信赖', '会员专享 · 尊贵体验', '注册即享 · 新人大礼包']
-        const featureStartY = lineY + 35 * scale
+        const featureStartY = lineY + 28 * scale
         ctx.setFillStyle('#666666')
         ctx.setFontSize(13 * scale)
         features.forEach((feature, index) => {
-          ctx.fillText(feature, cw / 2, featureStartY + index * 28 * scale)
+          ctx.fillText(feature, cw / 2, featureStartY + index * 22 * scale)
         })
 
         // 邀请人信息
-        const inviteY = featureStartY + features.length * 28 * scale + 30 * scale
+        const inviteY = featureStartY + features.length * 22 * scale + 20 * scale
         ctx.setFillStyle('#999999')
         ctx.setFontSize(12 * scale)
         const userInfo = store.getters.userInfo || {}
@@ -341,22 +341,22 @@
 
         // 绘制小程序码
         if (app.qrCodePath) {
-          const qrSize = 140 * scale
+          const qrSize = 160 * scale
           const qrX = (cw - qrSize) / 2
-          const qrY = inviteY + 25 * scale
+          const qrY = inviteY + 18 * scale
 
           // 先画一个小圆角白色背景
           ctx.setFillStyle('#ffffff')
-          const bgSize = qrSize + 16 * scale
-          const bgX = qrX - 8 * scale
-          const bgY = qrY - 8 * scale
+          const bgSize = qrSize + 12 * scale
+          const bgX = qrX - 6 * scale
+          const bgY = qrY - 6 * scale
           ctx.fillRect(bgX, bgY, bgSize, bgSize)
 
           // 绘制二维码图片
           ctx.drawImage(app.qrCodePath, qrX, qrY, qrSize, qrSize)
 
           // 底部提示（在二维码下方）
-          const bottomTextY = qrY + qrSize + 25 * scale
+          const bottomTextY = qrY + qrSize + 20 * scale
           ctx.setFillStyle(this.themeColor || getThemePrimary())
           ctx.setFontSize(14 * scale)
           // #ifdef H5
@@ -369,12 +369,12 @@
           // 底部版权信息
           ctx.setFillStyle('#999999')
           ctx.setFontSize(10 * scale)
-          ctx.fillText(config.name || '', cw / 2, bottomTextY + 25 * scale)
+          ctx.fillText(config.name || '', cw / 2, bottomTextY + 18 * scale)
 
           finalizePoster()
         } else {
           // 无二维码时，保留原有文字底部
-          const bottomY = cardY + cardH - 40 * scale
+          const bottomY = cardY + cardH - 30 * scale
           ctx.setFillStyle(this.themeColor || getThemePrimary())
           ctx.setFontSize(14 * scale)
           // #ifdef H5
@@ -386,7 +386,7 @@
 
           ctx.setFillStyle('#999999')
           ctx.setFontSize(10 * scale)
-          ctx.fillText(config.name || '', cw / 2, bottomY + 25 * scale)
+          ctx.fillText(config.name || '', cw / 2, bottomY + 18 * scale)
 
           finalizePoster()
         }
