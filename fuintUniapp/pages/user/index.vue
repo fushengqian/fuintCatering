@@ -213,6 +213,8 @@
     'el-icon-phone': 'icon-dianhua',
     'el-icon-time': 'icon-shijian',
     'el-icon-star': 'icon-xihuan',
+    'el-icon-star-on': 'icon-xihuan',
+    'el-icon-star-off': 'icon-xihuan',
     'el-icon-bell': 'icon-xiaoxi',
     'el-icon-search': 'icon-sousuo',
     'el-icon-menu': 'icon-fenlei',

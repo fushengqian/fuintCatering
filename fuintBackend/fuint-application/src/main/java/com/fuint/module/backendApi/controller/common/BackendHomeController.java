@@ -2,6 +2,22 @@ package com.fuint.module.backendApi.controller.common;
 
 import com.fuint.common.dto.order.UserOrderDto;
 import com.fuint.common.dto.system.AccountInfo;
+import com.fuint.common.dto.report.HomeIndexDto;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.fuint.common.enums.BookStatusEnum;
+import com.fuint.common.enums.OrderModeEnum;
+import com.fuint.common.enums.OrderTypeEnum;
+import com.fuint.common.enums.PayStatusEnum;
+import com.fuint.common.enums.RefundStatusEnum;
+import com.fuint.common.enums.YesOrNoEnum;
+import com.fuint.repository.mapper.MtBookMapper;
+import com.fuint.repository.mapper.MtGoodsMapper;
+import com.fuint.repository.mapper.MtOrderMapper;
+import com.fuint.repository.mapper.MtRefundMapper;
+import com.fuint.repository.model.MtBook;
+import com.fuint.repository.model.MtOrder;
+import com.fuint.repository.model.MtRefund;
 import com.fuint.common.service.MemberService;
 import com.fuint.common.service.OrderService;
 import com.fuint.common.service.ReportService;
@@ -54,6 +70,17 @@ public class BackendHomeController extends BaseController {
     private OrderService orderService;
 
     /**
+     * 待办事项与财务概况统计 Mapper
+     * */
+    private MtRefundMapper mtRefundMapper;
+
+    private MtBookMapper mtBookMapper;
+
+    private MtOrderMapper mtOrderMapper;
+
+    private MtGoodsMapper mtGoodsMapper;
+
+    /**
      * 报表服务接口
      * */
     private ReportService reportService;
@@ -94,17 +121,99 @@ public class BackendHomeController extends BaseController {
         // 总支付人数
         Integer totalPayUser = orderService.getPayUserCount(merchantId, storeId);
 
-        Map<String, Object> result = new HashMap<>();
+        HomeIndexDto result = new HomeIndexDto();
+        result.setTodayUser(todayUser);
+        result.setTotalUser(totalUser);
+        result.setTodayOrder(todayOrder);
+        result.setTotalOrder(totalOrder);
+        result.setTodayPay(todayPay);
+        result.setTotalPay(totalPay);
+        result.setTodayActiveUser(todayActiveUser);
+        result.setTotalPayUser(totalPayUser);
 
-        result.put("todayUser", todayUser);
-        result.put("totalUser", totalUser);
-        result.put("todayOrder", todayOrder);
-        result.put("totalOrder", totalOrder);
-        result.put("todayPay", todayPay);
-        result.put("totalPay", totalPay);
-        result.put("todayActiveUser", todayActiveUser);
-        result.put("totalPayUser", totalPayUser);
+        Date dayBegin = DateUtil.getDayBegin();
+        Date dayEnd = DateUtil.getDayEnd();
+        Calendar yesterdayCal = Calendar.getInstance();
+        yesterdayCal.add(Calendar.DATE, -1);
+        Date yesterdaySame = yesterdayCal.getTime();
+        Date yesterdayBegin = DateUtil.getDayBegin(-1);
+        // 昨日同时段（昨天 00:00 ~ 昨天此刻）
+        Long yesterdayUser = memberService.getUserCount(merchantId, storeId, yesterdayBegin, yesterdaySame);
+        BigDecimal yesterdayOrder = orderService.getOrderCount(merchantId, storeId, yesterdayBegin, yesterdaySame);
+        Long yesterdayActiveUser = memberService.getActiveUserCount(merchantId, storeId, yesterdayBegin, yesterdaySame);
+        result.setYesterdayUser(yesterdayUser);
+        result.setYesterdayOrder(yesterdayOrder);
+        BigDecimal yesterdayPayMoney = orderService.getPayMoney(merchantId, storeId, yesterdayBegin, yesterdaySame);
+        result.setYesterdayPay(yesterdayPayMoney);
+        result.setYesterdayActiveUser(yesterdayActiveUser);
 
+        // ===== 运营概况扩展：昨日同时段对比、实收/成本/毛利、待办事项 =====
+
+        // 今日交易金额（应收，含未支付；实收金额沿用 todayPay）
+        BigDecimal todayOrderAmount = mtOrderMapper.getOrderAmountByTime(merchantId, storeId, dayBegin, dayEnd);
+        BigDecimal yesterdayOrderAmount = mtOrderMapper.getOrderAmountByTime(merchantId, storeId, yesterdayBegin, yesterdaySame);
+        result.setTodayOrderAmount(todayOrderAmount == null ? BigDecimal.ZERO : todayOrderAmount);
+        result.setYesterdayOrderAmount(yesterdayOrderAmount == null ? BigDecimal.ZERO : yesterdayOrderAmount);
+
+        // 当月交易金额（应收，本月1日至今）
+        Calendar monthCal = Calendar.getInstance();
+        monthCal.set(Calendar.DAY_OF_MONTH, 1);
+        monthCal.set(Calendar.HOUR_OF_DAY, 0);
+        monthCal.set(Calendar.MINUTE, 0);
+        monthCal.set(Calendar.SECOND, 0);
+        monthCal.set(Calendar.MILLISECOND, 0);
+        BigDecimal monthOrderAmount = mtOrderMapper.getOrderAmountByTime(merchantId, storeId, monthCal.getTime(), new Date());
+        result.setMonthOrderAmount(monthOrderAmount == null ? BigDecimal.ZERO : monthOrderAmount);
+
+        // 上月同期（上月1日00:00 ~ 上月今日此刻）
+        Calendar lastMonthBeginCal = (Calendar) monthCal.clone();
+        lastMonthBeginCal.add(Calendar.MONTH, -1);
+        Calendar lastMonthSameCal = Calendar.getInstance();
+        lastMonthSameCal.add(Calendar.MONTH, -1);
+        BigDecimal lastMonthOrderAmount = mtOrderMapper.getOrderAmountByTime(merchantId, storeId, lastMonthBeginCal.getTime(), lastMonthSameCal.getTime());
+        result.setLastMonthOrderAmount(lastMonthOrderAmount == null ? BigDecimal.ZERO : lastMonthOrderAmount);
+
+        // 今日商品成本与毛利润（毛利润 = 实收金额 - 商品成本）
+        BigDecimal todayPayMoney = orderService.getPayMoney(merchantId, storeId, dayBegin, dayEnd);
+        BigDecimal todayCost = mtOrderMapper.getOrderGoodsCostByTime(merchantId, storeId, dayBegin, dayEnd);
+        BigDecimal yesterdayCost = mtOrderMapper.getOrderGoodsCostByTime(merchantId, storeId, yesterdayBegin, yesterdaySame);
+        result.setTodayCost(todayCost == null ? BigDecimal.ZERO : todayCost);
+        result.setYesterdayCost(yesterdayCost == null ? BigDecimal.ZERO : yesterdayCost);
+        result.setTodayProfit((todayPayMoney == null ? BigDecimal.ZERO : todayPayMoney).subtract(todayCost == null ? BigDecimal.ZERO : todayCost));
+        result.setYesterdayProfit((yesterdayPayMoney == null ? BigDecimal.ZERO : yesterdayPayMoney).subtract(yesterdayCost == null ? BigDecimal.ZERO : yesterdayCost));
+
+        // 待办事项：售后待处理、预约待确认、待核销订单、库存预警
+        LambdaQueryWrapper<MtRefund> refundWrapper = Wrappers.lambdaQuery();
+        refundWrapper.eq(MtRefund::getStatus, RefundStatusEnum.CREATED.getKey());
+        if (storeId != null && storeId > 0) {
+            refundWrapper.eq(MtRefund::getStoreId, storeId);
+        } else if (merchantId != null && merchantId > 0) {
+            refundWrapper.eq(MtRefund::getMerchantId, merchantId);
+        }
+        result.setTodoRefund(Math.toIntExact(mtRefundMapper.selectCount(refundWrapper)));
+
+        LambdaQueryWrapper<MtBook> bookWrapper = Wrappers.lambdaQuery();
+        bookWrapper.eq(MtBook::getStatus, BookStatusEnum.CREATED.getKey());
+        if (storeId != null && storeId > 0) {
+            bookWrapper.eq(MtBook::getStoreId, storeId);
+        } else if (merchantId != null && merchantId > 0) {
+            bookWrapper.eq(MtBook::getMerchantId, merchantId);
+        }
+        result.setTodoBook(Math.toIntExact(mtBookMapper.selectCount(bookWrapper)));
+
+        LambdaQueryWrapper<MtOrder> verifyWrapper = Wrappers.lambdaQuery();
+        verifyWrapper.eq(MtOrder::getPayStatus, PayStatusEnum.SUCCESS.getKey());
+        verifyWrapper.eq(MtOrder::getConfirmStatus, YesOrNoEnum.NO.getKey());
+        verifyWrapper.eq(MtOrder::getType, OrderTypeEnum.GOODS.getKey());
+        verifyWrapper.eq(MtOrder::getOrderMode, OrderModeEnum.ONESELF.getKey());
+        if (storeId != null && storeId > 0) {
+            verifyWrapper.eq(MtOrder::getStoreId, storeId);
+        } else if (merchantId != null && merchantId > 0) {
+            verifyWrapper.eq(MtOrder::getMerchantId, merchantId);
+        }
+        result.setTodoVerify(Math.toIntExact(mtOrderMapper.selectCount(verifyWrapper)));
+
+        result.setTodoStock(mtGoodsMapper.countStockWarningGoods(merchantId, storeId));
         return getSuccessResult(result);
     }
 
