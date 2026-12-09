@@ -109,6 +109,8 @@ public class OrderServiceImpl extends ServiceImpl<MtOrderMapper, MtOrder> implem
      * */
     private MemberService memberService;
 
+    private LotteryService lotteryService;
+
     /**
      * 积分服务接口
      * */
@@ -1917,6 +1919,9 @@ public class OrderServiceImpl extends ServiceImpl<MtOrderMapper, MtOrder> implem
         reqDto.setPayTime(nowDate);
         reqDto.setUpdateTime(nowDate);
         updateOrder(reqDto);
+
+        // 支付成功发放大转盘抽奖机会（店铺级活动、实付满门槛；位于幂等守门之后，不会重复发放）
+        lotteryService.grantChanceByOrder(getOrderByOrderSn(mtOrder.getOrderSn()));
 
         // 处理会员升级订单
         if (mtOrder.getType().equals(OrderTypeEnum.MEMBER.getKey())) {

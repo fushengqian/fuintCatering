@@ -196,6 +196,9 @@ public class ClientGoodsController extends BaseController {
         }
 
         GoodsDto goodsDto = goodsService.getGoodsDetail(Integer.parseInt(goodsId), false);
+        if (goodsDto == null) {
+            return getFailureResult(201, "该商品信息不存在");
+        }
 
         GoodsDetailDto goodsDetailDto = new GoodsDetailDto();
         goodsDetailDto.setGoodsNo(goodsDto.getGoodsNo());

@@ -28,6 +28,7 @@
   <view class="no-login-btn">
     <text class="no-login-text" @click="cancelLogin">暂不登录</text>
   </view>
+  </view>
 </template>
 
 <script>
