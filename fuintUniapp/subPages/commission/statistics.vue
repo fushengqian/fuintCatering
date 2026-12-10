@@ -117,22 +117,6 @@
           <view class="log-time">{{ formatTime(item.createTime) }}</view>
         </view>
       </view>
-    <!-- 奖励记录 -->
-    <view class="log-section" v-if="logList.length > 0">
-      <view class="section-title">奖励记录</view>
-      <view class="log-item" v-for="item in logList" :key="item.id">
-        <view class="log-icon" :class="item.rewardType == 'point' ? 'log-icon-point' : 'log-icon-coupon'">
-          <text class="iconfont" :class="item.rewardType == 'point' ? 'icon-jifen' : 'icon-youhuiquan'"></text>
-        </view>
-        <view class="log-main">
-          <view class="log-content">{{ rewardContent(item) }}</view>
-          <view class="log-source">{{ rewardSource(item) }}</view>
-        </view>
-        <view class="log-right">
-          <view class="log-status" :class="'status-' + item.status">{{ statusName(item.status) }}</view>
-          <view class="log-time">{{ formatTime(item.createTime) }}</view>
-        </view>
-      </view>
       <view class="load-status" v-if="logLoading">加载中...</view>
       <view class="load-status" v-else-if="!hasMore">没有更多了</view>
     </view>

@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fuint.common.Constants;
 import com.fuint.common.dto.coupon.CouponDto;
+import com.fuint.common.dto.coupon.CouponStatisticsDto;
 import com.fuint.common.dto.coupon.ReqCouponDto;
 import com.fuint.common.dto.coupon.ReqSendLogDto;
 import com.fuint.common.dto.system.AccountInfo;
@@ -15,11 +16,14 @@ import com.fuint.common.service.*;
 import com.fuint.common.util.CommonUtil;
 import com.fuint.common.util.DateUtil;
 import com.fuint.common.util.SeqUtil;
+import com.fuint.common.util.TransactionUtils;
 import com.fuint.framework.annoation.OperationServiceLog;
 import com.fuint.framework.exception.BusinessCheckException;
 import com.fuint.framework.pagination.PaginationResponse;
 import com.fuint.framework.web.ResponseObject;
+import com.fuint.repository.bean.CouponConfirmStatisticsBean;
 import com.fuint.repository.bean.CouponNumBean;
+import com.fuint.repository.bean.CouponReceiveStatisticsBean;
 import com.fuint.repository.mapper.*;
 import com.fuint.repository.model.*;
 import com.fuint.utils.StringUtil;
@@ -483,6 +487,70 @@ public class CouponServiceImpl extends ServiceImpl<MtCouponMapper, MtCoupon> imp
     }
 
     /**
+     * 获取卡券统计数据
+     *
+     * @param couponId 卡券ID
+     * @return
+     */
+    @Override
+    public CouponStatisticsDto getCouponStatistics(Integer couponId) {
+        CouponStatisticsDto statistics = new CouponStatisticsDto();
+        statistics.setCouponId(couponId);
+        statistics.setTotalNum(0);
+        statistics.setReceiveNum(0L);
+        statistics.setReceiveUserNum(0L);
+        statistics.setReceiveAmount(BigDecimal.ZERO);
+        statistics.setConfirmNum(0L);
+        statistics.setConfirmAmount(BigDecimal.ZERO);
+        statistics.setConfirmCount(0L);
+        statistics.setUnConfirmAmount(BigDecimal.ZERO);
+        statistics.setUnConfirmCount(0L);
+
+        if (couponId == null) {
+            return statistics;
+        }
+
+        MtCoupon couponInfo = mtCouponMapper.selectById(couponId);
+        if (couponInfo == null) {
+            return statistics;
+        }
+        statistics.setType(couponInfo.getType());
+        statistics.setTotalNum(couponInfo.getTotal() == null ? 0 : couponInfo.getTotal());
+
+        // 领取统计（已过期、已使用的券也计入领取，排除待领取和已删除）
+        CouponReceiveStatisticsBean receiveStatistics = mtUserCouponMapper.getReceiveStatistics(couponId);
+        if (receiveStatistics != null) {
+            statistics.setReceiveNum(receiveStatistics.getReceiveNum() == null ? 0L : receiveStatistics.getReceiveNum());
+            statistics.setReceiveUserNum(receiveStatistics.getReceiveUserNum() == null ? 0L : receiveStatistics.getReceiveUserNum());
+            statistics.setReceiveAmount(receiveStatistics.getReceiveAmount() == null ? BigDecimal.ZERO : receiveStatistics.getReceiveAmount());
+        }
+
+        // 核销统计（仅统计正常核销的流水）
+        CouponConfirmStatisticsBean confirmStatistics = mtConfirmLogMapper.getConfirmStatistics(couponId);
+        if (confirmStatistics != null) {
+            statistics.setConfirmNum(confirmStatistics.getConfirmNum() == null ? 0L : confirmStatistics.getConfirmNum());
+            statistics.setConfirmAmount(confirmStatistics.getConfirmAmount() == null ? BigDecimal.ZERO : confirmStatistics.getConfirmAmount());
+            statistics.setConfirmCount(confirmStatistics.getConfirmCount() == null ? 0L : confirmStatistics.getConfirmCount());
+        }
+
+        // 未核销统计：计次卡统计剩余次数，储值卡统计剩余余额，优惠券统计未使用面额
+        if (CouponTypeEnum.TIMER.getKey().equals(couponInfo.getType())) {
+            Long unConfirmCount = mtUserCouponMapper.getTimerUnConfirmCount(couponId);
+            statistics.setUnConfirmCount(unConfirmCount == null ? 0L : unConfirmCount);
+        } else if (CouponTypeEnum.PRESTORE.getKey().equals(couponInfo.getType())) {
+            BigDecimal balance = (receiveStatistics == null) ? null : receiveStatistics.getUnConfirmBalance();
+            statistics.setUnConfirmAmount(balance == null ? BigDecimal.ZERO : balance);
+        } else {
+            BigDecimal amount = (receiveStatistics == null) ? null : receiveStatistics.getUnConfirmAmount();
+            statistics.setUnConfirmAmount(amount == null ? BigDecimal.ZERO : amount);
+        }
+
+        return statistics;
+    }
+
+
+
+    /**
      * 获取卡券列表
      *
      * @param couponListParam 查询参数
@@ -795,30 +863,33 @@ public class CouponServiceImpl extends ServiceImpl<MtCouponMapper, MtCoupon> imp
         sendLogService.addSendLog(sendLogDto);
 
         if (sendMessage && couponInfo.getAmount() != null && couponInfo.getAmount().compareTo(new BigDecimal("0")) > 0) {
-            try {
-                // 发送手机短信
-                if (StringUtil.isNotEmpty(mobile)) {
-                    List<String> mobileList = new ArrayList<>();
-                    mobileList.add(mobile);
-                    BigDecimal totalMoney = (couponInfo.getAmount() == null) ? (new BigDecimal("0.00")) : couponInfo.getAmount();
-                    Map<String, String> params = new HashMap<>();
-                    params.put("totalNum", num.toString());
-                    params.put("totalMoney", totalMoney.toString());
-                    sendSmsService.sendSms(couponInfo.getMerchantId(), "received-coupon", mobileList, params);
+            // 短信与订阅消息属于外部 HTTP 调用，放到事务提交之后执行，避免长时间占用行锁
+            TransactionUtils.runAfterCommit(() -> {
+                try {
+                    // 发送手机短信
+                    if (StringUtil.isNotEmpty(mobile)) {
+                        List<String> mobileList = new ArrayList<>();
+                        mobileList.add(mobile);
+                        BigDecimal totalMoney = (couponInfo.getAmount() == null) ? (new BigDecimal("0.00")) : couponInfo.getAmount();
+                        Map<String, String> params = new HashMap<>();
+                        params.put("totalNum", num.toString());
+                        params.put("totalMoney", totalMoney.toString());
+                        sendSmsService.sendSms(couponInfo.getMerchantId(), "received-coupon", mobileList, params);
+                    }
+                    // 发送小程序订阅消息
+                    if (userInfo != null && couponInfo != null && couponInfo.getAmount().compareTo(new BigDecimal("0")) > 0) {
+                        Date nowTime = new Date();
+                        Date sendTime = new Date(nowTime.getTime());
+                        Map<String, Object> params = new HashMap<>();
+                        params.put("name", couponInfo.getName());
+                        params.put("amount", couponInfo.getAmount());
+                        params.put("tips", "您的卡券已到账，请查收~");
+                        weixinService.sendSubscribeMessage(userInfo.getMerchantId(), userInfo.getId(), userInfo.getOpenId(), WxMessageEnum.COUPON_ARRIVAL.getKey(), "pages/user/index", params, sendTime);
+                    }
+                } catch (Exception e) {
+                    logger.error("卡券发放失败：{}", e.getMessage());
                 }
-                // 发送小程序订阅消息
-                if (userInfo != null && couponInfo != null && couponInfo.getAmount().compareTo(new BigDecimal("0")) > 0) {
-                    Date nowTime = new Date();
-                    Date sendTime = new Date(nowTime.getTime());
-                    Map<String, Object> params = new HashMap<>();
-                    params.put("name", couponInfo.getName());
-                    params.put("amount", couponInfo.getAmount());
-                    params.put("tips", "您的卡券已到账，请查收~");
-                    weixinService.sendSubscribeMessage(userInfo.getMerchantId(), userInfo.getId(), userInfo.getOpenId(), WxMessageEnum.COUPON_ARRIVAL.getKey(), "pages/user/index", params, sendTime);
-                }
-            } catch (Exception e) {
-                logger.error("卡券发放失败：{}", e.getMessage());
-            }
+            });
         }
         return response;
     }
@@ -882,7 +953,7 @@ public class CouponServiceImpl extends ServiceImpl<MtCouponMapper, MtCoupon> imp
             throw new BusinessCheckException("该卡券状态有误，可能已使用或已过期！");
         }
 
-        MtStore mtStore = null;
+        MtStore mtStore;
         if (storeId != null && storeId > 0) {
             mtStore = mtStoreMapper.selectById(storeId);
             if (null == mtStore) {
@@ -890,6 +961,8 @@ public class CouponServiceImpl extends ServiceImpl<MtCouponMapper, MtCoupon> imp
             } else if (!mtStore.getStatus().equals(StatusEnum.ENABLED.getKey())) {
                 throw new BusinessCheckException("该店铺状态有误，可能已禁用");
             }
+        } else {
+            mtStore = null;
         }
 
         // 判断有效期
@@ -1028,12 +1101,14 @@ public class CouponServiceImpl extends ServiceImpl<MtCouponMapper, MtCoupon> imp
         confirmLog.setUpdateTime(new Date());
         confirmLog.setUserId(userCoupon.getUserId());
         confirmLog.setOperatorUserId(userId);
-        MtUser userInfo = null;
+        MtUser userInfo;
         if (userId > 0) {
             userInfo = memberService.queryMemberById(userId);
             if (userInfo != null) {
                 confirmLog.setOperator(userInfo.getName());
             }
+        } else {
+            userInfo = null;
         }
         confirmLog.setStoreId(storeId);
         confirmLog.setStatus(StatusEnum.ENABLED.getKey());
@@ -1047,32 +1122,35 @@ public class CouponServiceImpl extends ServiceImpl<MtCouponMapper, MtCoupon> imp
         confirmLog.setRemark(remark);
         mtConfirmLogMapper.insert(confirmLog);
 
-        try {
-            // 发送核销短信
-            List<String> mobileList = new ArrayList<>();
-            mobileList.add(userCoupon.getMobile());
-            Map<String, String> params = new HashMap<>();
-            params.put("couponName", couponInfo.getName());
-            if (mtStore != null){
-                params.put("storeName", mtStore.getName());
-            }  else {
-                MtMerchant mtMerchant = merchantService.queryMerchantById(couponInfo.getMerchantId());
-                params.put("storeName", mtMerchant == null ? "" : mtMerchant.getName());
-            }
-            params.put("sn", code.toString());
-            sendSmsService.sendSms(couponInfo.getMerchantId(), "confirm-coupon", mobileList, params);
+        // 核销是门店高频操作，放在事务内会长时间占用行锁
+        TransactionUtils.runAfterCommit(() -> {
+            try {
+                // 发送核销短信
+                List<String> mobileList = new ArrayList<>();
+                mobileList.add(userCoupon.getMobile());
+                Map<String, String> params = new HashMap<>();
+                params.put("couponName", couponInfo.getName());
+                if (mtStore != null){
+                    params.put("storeName", mtStore.getName());
+                }  else {
+                    MtMerchant mtMerchant = merchantService.queryMerchantById(couponInfo.getMerchantId());
+                    params.put("storeName", mtMerchant == null ? "" : mtMerchant.getName());
+                }
+                params.put("sn", code.toString());
+                sendSmsService.sendSms(couponInfo.getMerchantId(), "confirm-coupon", mobileList, params);
 
-            // 发送小程序订阅消息
-            Date nowTime = new Date();
-            Date sendTime = new Date(nowTime.getTime());
-            Map<String, Object> param = new HashMap<>();
-            String dateTime = DateUtil.formatDate(Calendar.getInstance().getTime(), "yyyy-MM-dd HH:mm");
-            param.put("name", couponInfo.getName());
-            param.put("time", dateTime);
-            weixinService.sendSubscribeMessage(userInfo.getMerchantId(), userInfo.getId(), userInfo.getOpenId(), WxMessageEnum.COUPON_CONFIRM.getKey(), "pages/user/index", param, sendTime);
-        } catch (Exception e) {
-            logger.error("发送核销消息出错：{}", e.getMessage());
-        }
+                // 发送小程序订阅消息
+                Date nowTime = new Date();
+                Date sendTime = new Date(nowTime.getTime());
+                Map<String, Object> param = new HashMap<>();
+                String dateTime = DateUtil.formatDate(Calendar.getInstance().getTime(), "yyyy-MM-dd HH:mm");
+                param.put("name", couponInfo.getName());
+                param.put("time", dateTime);
+                weixinService.sendSubscribeMessage(userInfo.getMerchantId(), userInfo.getId(), userInfo.getOpenId(), WxMessageEnum.COUPON_CONFIRM.getKey(), "pages/user/index", param, sendTime);
+            } catch (Exception e) {
+                logger.error("发送核销消息出错：{}", e.getMessage());
+            }
+        });
 
         return confirmLog.getCode();
     }
