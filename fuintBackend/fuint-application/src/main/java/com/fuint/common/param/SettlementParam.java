@@ -75,7 +75,7 @@ public class SettlementParam implements Serializable {
     @Schema(description="购买数量")
     private Double buyNum;
 
-    @Schema(description="订单模式，配送（express）或自提（oneself）")
+    @Schema(description="订单模式，dineIn：堂食，pickup：到店自取，express：外卖配送（旧值 oneself 按堂食处理）")
     private String orderMode;
 
     @Schema(description="订单ID")

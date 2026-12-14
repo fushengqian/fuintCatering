@@ -43,6 +43,10 @@
       <block v-if="item.type === 'navBar'">
         <NavBar :itemStyle="item.style" :params="item.params" :dataList="item.dataList" />
       </block>
+      <!-- 抽奖入口 -->
+      <block v-if="item.type === 'lotteryEntry'">
+        <LotteryEntry :itemStyle="item.style" :params="item.params" :dataList="item.dataList" />
+      </block>
       <!-- 商品 -->
       <block v-if="item.type === 'goods'">
         <Goods :itemStyle="item.style" :params="item.params" :dataList="item.dataList" />
@@ -68,8 +72,8 @@
         <ScanOrder :itemStyle="item.style" :params="item.params" />
       </block>
       <!-- 点餐服务：客户端复用 pages/index/components/HomeService.vue，
-           该组件内部已 hardcode 堂食自提/配送到家两个入口（核心业务，不需后台配置数据），
-           这里只透传 itemStyle/params，组件内部不消费也不报错 -->
+           三入口（堂食/到店自取/外卖配送）的图标与名称由后台 data 配置，
+           入口是否显示由商户的订单模式开关决定，这里只透传 itemStyle/params -->
       <block v-if="item.type === 'homeService'">
         <HomeService :itemStyle="item.style" :params="item.params" :data="item.dataList" />
       </block>
@@ -85,6 +89,7 @@
   import Article from './article'
   import Notice from './notice'
   import NavBar from './navBar'
+  import LotteryEntry from './lotteryEntry'
   import Goods from './goods'
   import Blank from './blank'
   import RichText from './richText'
@@ -104,6 +109,7 @@
       Article,
       Notice,
       NavBar,
+      LotteryEntry,
       Goods,
       Blank,
       RichText,
@@ -344,19 +350,34 @@
             // 扫码点餐：title/subtitle/url 在 params 中，组件已做默认值兜底
             break
           case 'homeService':
-            // 点餐服务：客户端复用 pages/index/components/HomeService.vue。
-            // 两入口（堂食自提/配送到家）的图标与名称由后台 data 配置，映射到 params 供组件消费；
-            // 留空时不赋值，组件回退内置默认值（默认图标是客户端本地静态图，不能走 normalizeImage 拼前缀）
-            if (data.oneselfIcon) params.oneselfIcon = this.normalizeImage(data.oneselfIcon)
-            if (data.oneselfName) params.oneselfName = data.oneselfName
+            // 点餐服务：三入口（堂食/到店自取/外卖配送）的图标与名称由后台 data 配置，
+            // 映射到 params 供 HomeService.vue 消费；留空时组件回退内置默认值。
+            // 旧装修数据的 oneselfIcon/oneselfName 仍兼容为堂食入口。
+            if (data.dineInIcon || data.oneselfIcon) params.dineInIcon = this.normalizeImage(data.dineInIcon || data.oneselfIcon)
+            if (data.dineInName || data.oneselfName) params.dineInName = data.dineInName || data.oneselfName
+            if (data.pickupIcon) params.pickupIcon = this.normalizeImage(data.pickupIcon)
+            if (data.pickupName) params.pickupName = data.pickupName
             if (data.expressIcon) params.expressIcon = this.normalizeImage(data.expressIcon)
             if (data.expressName) params.expressName = data.expressName
+            break
+          case 'lotteryEntry':
+            // 抽奖入口：后台 object 型 data = {iconUrl, title, subtitle, btnText, url}
+            dataList = [{
+              iconUrl: this.normalizeImage(data.iconUrl),
+              title: data.title || '抽奖中心',
+              subtitle: data.subtitle || '',
+              btnText: data.btnText || '去抽奖',
+              url: data.url || 'subPages/lottery/index'
+            }]
             break
           case 'window':
           case 'guide':
           case 'service':
             // 这三类后台组件（启动弹窗/新手引导/客服宫格）语义与客户端现有 DIY 组件不一致，
             // 暂不渲染，避免错误展示；后续按装修需求单独实现
+            return null
+          default:
+            // 未知组件类型不渲染
             return null
         }
 

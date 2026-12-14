@@ -206,7 +206,7 @@ public class BackendHomeController extends BaseController {
         verifyWrapper.eq(MtOrder::getPayStatus, PayStatusEnum.SUCCESS.getKey());
         verifyWrapper.eq(MtOrder::getConfirmStatus, YesOrNoEnum.NO.getKey());
         verifyWrapper.eq(MtOrder::getType, OrderTypeEnum.GOODS.getKey());
-        verifyWrapper.eq(MtOrder::getOrderMode, OrderModeEnum.ONESELF.getKey());
+        verifyWrapper.in(MtOrder::getOrderMode, OrderModeEnum.getStoreModeKeys());
         if (storeId != null && storeId > 0) {
             verifyWrapper.eq(MtOrder::getStoreId, storeId);
         } else if (merchantId != null && merchantId > 0) {

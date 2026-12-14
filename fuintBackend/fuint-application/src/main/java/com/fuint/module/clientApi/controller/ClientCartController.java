@@ -233,7 +233,7 @@ public class ClientCartController extends BaseController {
         String couponIds = params.getCouponIds() == null ? "" : params.getCouponIds();// 多卡ID列表
         Integer userId = params.getUserId() == null ? 0 : params.getUserId(); // 会员ID
         String point = params.getPoint() == null ? "" : params.getPoint();
-        String orderMode = params.getOrderMode() == null ? OrderModeEnum.ONESELF.getKey() : params.getOrderMode();
+        String orderMode = OrderModeEnum.normalize(params.getOrderMode());
         Integer tableId1 = params.getTableId() == null ? 0 : params.getTableId();
         Integer merchantId = merchantService.getMerchantId(merchantNo);
         boolean isUsePoint = false;
@@ -337,7 +337,12 @@ public class ClientCartController extends BaseController {
         if (merchantId <= 0) {
             merchantId = mtUser.getMerchantId();
         }
-        result = orderService.calculateCartGoods(merchantId, mtUser.getId(), cartList, userCouponId, isUsePoint, platform, orderMode, couponIds);
+        // 收银端游客模式（未关联会员）按原价计价，购物车归属不变
+        Integer calcUserId = mtUser.getId();
+        if (userInfo == null && (userId == null || userId <= 0)) {
+            calcUserId = 0;
+        }
+        result = orderService.calculateCartGoods(merchantId, calcUserId, cartList, userCouponId, isUsePoint, platform, orderMode, couponIds);
 
         return getSuccessResult(result);
     }

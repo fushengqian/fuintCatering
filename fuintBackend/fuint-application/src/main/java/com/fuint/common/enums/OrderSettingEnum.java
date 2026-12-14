@@ -13,7 +13,10 @@ public enum OrderSettingEnum {
     PAY_OFF_LINE("payOffLine", "开启到店支付功能"),
     PAY_FIRST("payFirst", "门店支付模式"),
     DELIVERY_RANGE("deliveryRange", "配送范围"),
-    PEOPLE_NUM("peopleNum", "就餐人数");
+    PEOPLE_NUM("peopleNum", "就餐人数"),
+    ENABLE_DINE_IN("enableDineIn", "启用堂食"),
+    ENABLE_PICKUP("enablePickup", "启用到店自取"),
+    ENABLE_EXPRESS("enableExpress", "启用外卖配送");
 
     private String key;
 

@@ -355,6 +355,9 @@ public class BackendOrderController extends BaseController {
         String payFirst = "Y";
         String deliveryRange = "0";
         String peopleNum = "0";
+        String enableDineIn = YesOrNoEnum.YES.getKey();
+        String enablePickup = YesOrNoEnum.YES.getKey();
+        String enableExpress = YesOrNoEnum.YES.getKey();
         for (MtSetting setting : settingList) {
             if (setting.getName().equals(OrderSettingEnum.DELIVERY_FEE.getKey())) {
                 deliveryFee = setting.getValue();
@@ -370,9 +373,18 @@ public class BackendOrderController extends BaseController {
                 deliveryRange = setting.getValue();
             } else if (setting.getName().equals(OrderSettingEnum.PEOPLE_NUM.getKey())) {
                 peopleNum = setting.getValue();
+            } else if (setting.getName().equals(OrderSettingEnum.ENABLE_DINE_IN.getKey())) {
+                enableDineIn = setting.getValue() == null ? YesOrNoEnum.YES.getKey() : setting.getValue();
+            } else if (setting.getName().equals(OrderSettingEnum.ENABLE_PICKUP.getKey())) {
+                enablePickup = setting.getValue() == null ? YesOrNoEnum.YES.getKey() : setting.getValue();
+            } else if (setting.getName().equals(OrderSettingEnum.ENABLE_EXPRESS.getKey())) {
+                enableExpress = setting.getValue() == null ? YesOrNoEnum.YES.getKey() : setting.getValue();
             }
         }
 
+        result.put("enableDineIn", enableDineIn);
+        result.put("enablePickup", enablePickup);
+        result.put("enableExpress", enableExpress);
         result.put("deliveryFee", deliveryFee);
         result.put("isClose", isClose);
         result.put("deliveryMinAmount", deliveryMinAmount);
@@ -399,6 +411,9 @@ public class BackendOrderController extends BaseController {
         String payFirst = param.get("payFirst") != null ? param.get("payFirst").toString() : "Y";
         String deliveryRange = param.get("deliveryRange") != null ? param.get("deliveryRange").toString() : "";
         String peopleNum = param.get("peopleNum") != null ? param.get("peopleNum").toString() : "";
+        String enableDineIn = param.get("enableDineIn") != null ? param.get("enableDineIn").toString() : YesOrNoEnum.YES.getKey();
+        String enablePickup = param.get("enablePickup") != null ? param.get("enablePickup").toString() : YesOrNoEnum.YES.getKey();
+        String enableExpress = param.get("enableExpress") != null ? param.get("enableExpress").toString() : YesOrNoEnum.YES.getKey();
 
         AccountInfo accountInfo = TokenUtil.getAccountInfo();
         OrderSettingEnum[] settingList = OrderSettingEnum.values();
@@ -420,6 +435,12 @@ public class BackendOrderController extends BaseController {
                 info.setValue(deliveryRange);
             } else if (setting.getKey().equals(OrderSettingEnum.PEOPLE_NUM.getKey())) {
                 info.setValue(peopleNum);
+            } else if (setting.getKey().equals(OrderSettingEnum.ENABLE_DINE_IN.getKey())) {
+                info.setValue(enableDineIn);
+            } else if (setting.getKey().equals(OrderSettingEnum.ENABLE_PICKUP.getKey())) {
+                info.setValue(enablePickup);
+            } else if (setting.getKey().equals(OrderSettingEnum.ENABLE_EXPRESS.getKey())) {
+                info.setValue(enableExpress);
             }
             info.setMerchantId(accountInfo.getMerchantId());
             info.setStoreId(accountInfo.getStoreId());

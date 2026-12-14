@@ -250,13 +250,13 @@ public class OrderServiceImpl extends ServiceImpl<MtOrderMapper, MtOrder> implem
             payStatus = PayStatusEnum.SUCCESS.getKey();
             lambdaQueryWrapper.eq(MtOrder::getConfirmStatus, YesOrNoEnum.NO.getKey());
             lambdaQueryWrapper.eq(MtOrder::getType, OrderTypeEnum.GOODS.getKey());
-            lambdaQueryWrapper.eq(MtOrder::getOrderMode, OrderModeEnum.ONESELF.getKey());
+            lambdaQueryWrapper.in(MtOrder::getOrderMode, OrderModeEnum.getStoreModeKeys());
         } else if (dataType.equals("confirm")) {
             // 已核销
             payStatus = PayStatusEnum.SUCCESS.getKey();
             lambdaQueryWrapper.eq(MtOrder::getType, OrderTypeEnum.GOODS.getKey());
             lambdaQueryWrapper.eq(MtOrder::getConfirmStatus, YesOrNoEnum.YES.getKey());
-            lambdaQueryWrapper.eq(MtOrder::getOrderMode, OrderModeEnum.ONESELF.getKey());
+            lambdaQueryWrapper.in(MtOrder::getOrderMode, OrderModeEnum.getStoreModeKeys());
         } else if (dataType.equals("unShipped")) {
             // 待发货
             payStatus = PayStatusEnum.SUCCESS.getKey();
@@ -338,7 +338,12 @@ public class OrderServiceImpl extends ServiceImpl<MtOrderMapper, MtOrder> implem
             lambdaQueryWrapper.eq(MtOrder::getType, type);
         }
         if (StringUtil.isNotEmpty(orderMode)) {
-            lambdaQueryWrapper.eq(MtOrder::getOrderMode, orderMode);
+            // 堂食筛选需包含历史 oneself 数据
+            if (OrderModeEnum.DINE_IN.getKey().equals(orderMode)) {
+                lambdaQueryWrapper.in(MtOrder::getOrderMode, Arrays.asList(OrderModeEnum.DINE_IN.getKey(), OrderModeEnum.ONESELF.getKey()));
+            } else {
+                lambdaQueryWrapper.eq(MtOrder::getOrderMode, orderMode);
+            }
         }
         if (StringUtils.isNotBlank(couponId)) {
             lambdaQueryWrapper.eq(MtOrder::getCouponId, couponId);
@@ -873,6 +878,25 @@ public class OrderServiceImpl extends ServiceImpl<MtOrderMapper, MtOrder> implem
         return (int) Math.round(total);
     }
 
+    /** 校验商户是否启用了该订单模式（未配置视为启用） */
+    private void checkOrderModeEnabled(Integer merchantId, String orderMode) throws BusinessCheckException {
+        OrderSettingEnum setting = null;
+        if (OrderModeEnum.DINE_IN.getKey().equals(orderMode)) {
+            setting = OrderSettingEnum.ENABLE_DINE_IN;
+        } else if (OrderModeEnum.PICKUP.getKey().equals(orderMode)) {
+            setting = OrderSettingEnum.ENABLE_PICKUP;
+        } else if (OrderModeEnum.EXPRESS.getKey().equals(orderMode)) {
+            setting = OrderSettingEnum.ENABLE_EXPRESS;
+        }
+        if (setting == null) {
+            throw new BusinessCheckException("不支持的订单模式");
+        }
+        MtSetting mtSetting = settingService.querySettingByName(merchantId, SettingTypeEnum.ORDER.getKey(), setting.getKey());
+        if (mtSetting != null && YesOrNoEnum.NO.getKey().equals(mtSetting.getValue())) {
+            throw new BusinessCheckException("该下单方式未启用，请选择其他下单方式");
+        }
+    }
+
     /**
      * 订单结算
      * @param request
@@ -905,10 +929,11 @@ public class OrderServiceImpl extends ServiceImpl<MtOrderMapper, MtOrder> implem
         Integer goodsId = param.getGoodsId() == null ? 0 : param.getGoodsId(); // 立即购买商品ID
         Integer skuId = param.getSkuId() == null ? 0 : param.getSkuId(); // 立即购买商品skuId
         Double buyNum = param.getBuyNum() == null ? 1.0 : param.getBuyNum(); // 立即购买商品数量
-        String orderMode = StringUtil.isEmpty(param.getOrderMode()) ? OrderModeEnum.ONESELF.getKey() : param.getOrderMode(); // 订单模式(配送or自取)
+        String orderMode = OrderModeEnum.normalize(param.getOrderMode()); // 订单模式：堂食/到店自取/外卖配送
         Integer orderId = param.getOrderId() == null ? null : param.getOrderId(); // 订单ID
         Integer tableId1 = param.getTableId() == null ? 0 : param.getTableId();
         Integer merchantId = merchantService.getMerchantId(merchantNo);
+        checkOrderModeEnabled(merchantId, orderMode);
         UserInfo loginInfo = TokenUtil.getUserInfo();
         MtUser userInfo = null;
         if (loginInfo != null) {
@@ -1850,7 +1875,7 @@ public class OrderServiceImpl extends ServiceImpl<MtOrderMapper, MtOrder> implem
         }
 
         if (null != orderDto.getOrderMode()) {
-            mtOrder.setOrderMode(orderDto.getOrderMode());
+            mtOrder.setOrderMode(OrderModeEnum.normalize(orderDto.getOrderMode()));
         }
 
         if (null != orderDto.getRemark()) {
@@ -3170,7 +3195,7 @@ public class OrderServiceImpl extends ServiceImpl<MtOrderMapper, MtOrder> implem
         lambdaQueryWrapper.eq(MtOrder::getPayStatus, PayStatusEnum.SUCCESS.getKey());
         lambdaQueryWrapper.eq(MtOrder::getConfirmStatus, YesOrNoEnum.NO.getKey());
         lambdaQueryWrapper.eq(MtOrder::getType, OrderTypeEnum.GOODS.getKey());
-        lambdaQueryWrapper.eq(MtOrder::getOrderMode, OrderModeEnum.ONESELF.getKey());
+        lambdaQueryWrapper.in(MtOrder::getOrderMode, OrderModeEnum.getStoreModeKeys());
         lambdaQueryWrapper.eq(MtOrder::getMerchantId, merchantId);
         if (storeId != null && storeId > 0) {
             lambdaQueryWrapper.eq(MtOrder::getStoreId, storeId);

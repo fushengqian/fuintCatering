@@ -1,10 +1,14 @@
 <template>
   <view class="container p-bottom" :style="themeVars">
     <view class="flow-mode">
-        <selectSwitch :switchList="orderModeList" :defaultSwitch="orderMode" :checked_bj_color="themeColor" @change="switchMode"/>
+        <view class="mode-switch">
+            <view v-for="item in availableOrderModes" :key="item.key"
+                  class="mode-switch__item" :class="{ active: orderMode === item.key }"
+                  @click="switchMode(item.key)">{{ item.label }}</view>
+        </view>
     </view>
     <!-- 快递配送：配送地址 -->
-    <view @click="onSelectAddress" v-if="orderMode == false" class="flow-delivery">
+    <view @click="onSelectAddress" v-if="orderMode === 'express'" class="flow-delivery">
       <view class="flow-delivery__detail dis-flex flex-y-center">
         <view class="detail-location dis-flex">
           <text class="iconfont icon-dingwei"></text>
@@ -33,8 +37,8 @@
       </view>
     </view>
     
-    <!-- 门店自提：自提地址 -->
-    <view v-if="orderMode == true" class="flow-delivery">
+    <!-- 到店（堂食/自取）：门店地址 -->
+    <view v-if="orderMode !== 'express'" class="flow-delivery">
       <view class="flow-delivery__detail dis-flex flex-y-center">
         <view class="detail-location dis-flex">
            <text class="iconfont icon-dingwei"></text>
@@ -78,7 +82,11 @@
             <view class="flow-list-cont dis-flex flex-x-between flex-y-center">
               <text class="small"> x {{ item.num }} </text>
               <text class="flow-cont" v-if="isPointExchange">{{ item.goodsInfo.pointPrice }} 积分</text>
-              <text class="flow-cont" v-else>￥{{ item.goodsInfo.price }} </text>
+              <text class="flow-cont" v-else>
+                <text v-if="item.goodsInfo.memberPrice > 0" class="member-price-tag">会员价</text>
+                ￥{{ item.goodsInfo.price }}
+                <text v-if="item.goodsInfo.memberPrice > 0 && item.goodsInfo.linePrice > 0" class="price-origin">￥{{ item.goodsInfo.linePrice }}</text>
+              </text>
             </view>
           </view>
         </view>
@@ -136,7 +144,7 @@
           </view>
       </view>
       <!-- 运费 -->
-      <view class="points flow-all-list dis-flex flex-y-center" v-if="deliveryFee > 0 && orderMode == false">
+      <view class="points flow-all-list dis-flex flex-y-center" v-if="deliveryFee > 0 && orderMode === 'express'">
           <view class="block-left flex-five">
             <text class="title">配送费用：</text>
           </view>
@@ -304,14 +312,10 @@
   import DeliveryTypeEnum from '@/common/enum/order/DeliveryType'
   import PayTypeEnum from '@/common/enum/order/PayType'
   import { wxPayment } from '@/utils/app'
-  import selectSwitch from "@/components/xuan-switch/xuan-switch.vue";
   import * as AddressApi from '@/api/address'
   import * as settingApi from '@/api/setting'
 
   export default {
-    components: {
-      selectSwitch
-    },
     data() {
       return {
         // 枚举类
@@ -333,8 +337,12 @@
         payPrice: 0,
         totalNum: 0,
         deliveryFee: 0,
-        orderModeList: ['堂食自提', '配送到家'],
-        orderMode: true,
+        orderModeList: [
+          { key: 'dineIn', label: '堂食' },
+          { key: 'pickup', label: '到店自取' },
+          { key: 'express', label: '配送到家' }
+        ],
+        orderMode: 'dineIn',
         address: null,
         useCouponInfo: null,
         selectCouponId: 0,
@@ -365,6 +373,16 @@
     },
 
     computed: {
+      // 后端按商户设置下发的可用订单模式，未取到配置时显示全部
+      availableOrderModes() {
+        const list = uni.getStorageSync('orderModeList');
+        if (!list || !list.length) {
+          return this.orderModeList;
+        }
+        const keys = list.map(item => (typeof item === 'string' ? item : item.key));
+        const modes = this.orderModeList.filter(item => keys.indexOf(item.key) !== -1);
+        return modes.length ? modes : this.orderModeList;
+      },
       confirmBtnText() {
         if (this.selectCouponIds.length > 0) {
           return `确认选择 (已选${this.selectCouponIds.length}张储值卡)`;
@@ -397,8 +415,10 @@
         app.getDefaultAddress();
         // 获取店铺信息
         app.getStoreInfo();
-        if (uni.getStorageSync('orderMode')) {
-            app.orderMode = (uni.getStorageSync('orderMode') == 'express') ? false : true;
+        const storedMode = uni.getStorageSync('orderMode');
+        if (storedMode) {
+            app.orderMode = storedMode === 'express' ? 'express' : (storedMode === 'pickup' ? 'pickup' : 'dineIn');
+            uni.setStorageSync('orderMode', app.orderMode);
         }
     },
 
@@ -411,11 +431,7 @@
             app.usePointAmount = 0;
         }
         return new Promise((resolve, reject) => {
-          // 配送或自取
-          let orderMode = "oneself";
-          if (!app.orderMode) {
-              orderMode = "express";
-          }
+          const orderMode = app.orderMode;
           const couponIds = app.selectCouponIds.length > 0 ? app.selectCouponIds.join(',') : '';
           CartApi.list(app.options.cartIds, app.options.goodsId, app.options.skuId, app.options.buyNum, app.selectCouponId, app.isUsePoints, orderMode, couponIds)
             .then(result => {
@@ -530,12 +546,15 @@
          this.$navTo('pages/address/index', { from: 'checkout' })
       },
       
-      // 切换配送模式
+      // 切换订单模式：堂食 / 到店自取 / 外卖配送
       switchMode(mode) {
          const app = this;
+         if (app.orderMode === mode) {
+             return;
+         }
          app.orderMode = mode;
          uni.setStorageSync('orderMode', mode);
-         if (mode && !app.storeInfo) {
+         if (mode !== 'express' && !app.storeInfo) {
              app.getStoreInfo();
          }
          app.getCartList();
@@ -554,6 +573,7 @@
          settingApi.systemConfig()
            .then(result => {
                app.storeInfo = result.data.storeInfo;
+               uni.setStorageSync('orderModeList', result.data.orderModeList || []);
                const payTypeList = result.data.payTypeList;
                if (payTypeList && payTypeList.length > 0) {
                    for (let i = 0; i < payTypeList.length; i++) {
@@ -585,17 +605,12 @@
               return app.doSubmitOrder(PayTypeEnum.WECHAT.value);
           }
           
-          // 表单验证
-          if (!app.orderMode && app.address == undefined) {
+          // 外卖配送需要先选择收货地址
+          if (app.orderMode === 'express' && app.address == undefined) {
               app.$toast('请先选择配送地址哦')
               return false
           }
-          
-          // 配送或自取
-          let orderMode = "oneself";
-          if (!app.orderMode) {
-              orderMode = "express";
-          }
+          const orderMode = app.orderMode;
           
           if (!app.payPrice) {
               app.doSubmitOrder(PayTypeEnum.BALANCE.value)
@@ -618,17 +633,12 @@
             return false;
         }
         
-        // 表单验证
-        if (!app.orderMode && app.address == undefined) {
+        // 外卖配送需要先选择收货地址
+        if (app.orderMode === 'express' && app.address == undefined) {
             app.$toast('请先选择配送地址哦');
             return false;
         }
-        
-        // 配送或自取
-        let orderMode = "oneself";
-        if (!app.orderMode) {
-            orderMode = "express";
-        }
+        const orderMode = app.orderMode;
         
         // 按钮禁用
         app.disabled = true;
@@ -640,7 +650,12 @@
         // 若选择物流配送且需支付运费，则沿用所选支付方式（如微信支付）支付运费
         const orderType = app.isPointExchange ? "exchange" : "goods";
         const submitPayType = (app.isPointExchange && !(app.deliveryFee > 0)) ? "POINT" : payType;
-        SettlementApi.submit(0, "", orderType, app.remark, 0, app.usePoint, app.selectCouponId, app.options.cartIds, app.options.goodsId, app.options.skuId, app.options.buyNum, orderMode, submitPayType, peopleNum, couponIds)
+        // 购物车模式进入结算时页面参数没有 goodsId，积分兑换场景下从结算商品列表取商品ID补齐
+        let goodsId = app.options.goodsId;
+        if (app.isPointExchange && (!goodsId || Number(goodsId) <= 0) && app.goodsCart.length > 0) {
+          goodsId = app.goodsCart[0].goodsId || (app.goodsCart[0].goodsInfo && app.goodsCart[0].goodsInfo.id) || 0;
+        }
+        SettlementApi.submit(0, "", orderType, app.remark, 0, app.usePoint, app.selectCouponId, app.options.cartIds, goodsId, app.options.skuId, app.options.buyNum, orderMode, submitPayType, peopleNum, couponIds)
           .then(result => {
               app.onSubmitCallback(result);
           })
@@ -744,5 +759,44 @@
   
   .popup__coupon .coupon-item .item-wrapper.selected {
     border: 2px solid #ff5b57;
+  }
+
+  /* 会员价标签 */
+  .member-price-tag {
+    display: inline-block;
+    font-size: 18rpx;
+    line-height: 1;
+    color: #fff;
+    background: #fa5151;
+    border-radius: 4rpx;
+    padding: 4rpx 6rpx;
+    margin-right: 4rpx;
+  }
+
+  .price-origin {
+    color: #999;
+    font-size: 22rpx;
+    text-decoration: line-through;
+  }
+
+  /* 订单模式切换：堂食 / 到店自取 / 外卖配送 */
+  .mode-switch {
+    display: flex;
+    width: 100%;
+    border-radius: 40rpx;
+    overflow: hidden;
+    border: 2rpx solid $fuint-theme;
+    .mode-switch__item {
+      flex: 1;
+      text-align: center;
+      padding: 16rpx 0;
+      color: #666;
+      font-size: 26upx;
+      &.active {
+        color: #fff;
+        background: $fuint-theme;
+        font-weight: bold;
+      }
+    }
   }
 </style>

@@ -8,7 +8,7 @@
           placeholder="请输入会员ID"
           clearable
           style="width: 240px;"
-          @keyup.enter.native="handleQuery(false)"
+          @keyup.enter="handleQuery(false)"
         />
       </el-form-item>
       <el-form-item label="会员号" prop="userNo">
@@ -17,7 +17,7 @@
           placeholder="请输入会员号"
           clearable
           style="width: 240px;"
-          @keyup.enter.native="handleQuery(false)"
+          @keyup.enter="handleQuery(false)"
         />
       </el-form-item>
       </template>
@@ -27,7 +27,7 @@
           placeholder="请输入会员手机号"
           clearable
           style="width: 240px;"
-          @keyup.enter.native="handleQuery(false)"
+          @keyup.enter="handleQuery(false)"
         />
       </el-form-item>
       <el-form-item label="名称" prop="name">
@@ -36,7 +36,7 @@
           placeholder="请输入会员名称"
           clearable
           style="width: 240px;"
-          @keyup.enter.native="handleQuery(false)"
+          @keyup.enter="handleQuery(false)"
         />
       </el-form-item>
       <template v-if="showAdvanced">
@@ -84,7 +84,7 @@
       <el-form-item label="注册时间">
         <el-date-picker
           v-model="queryParams.startTime"
-          value-format="yyyy-MM-dd HH:mm:ss"
+          value-format="YYYY-MM-DD HH:mm:ss"
           type="datetime"
           style="width:200px"
           placeholder="开始时间"
@@ -92,7 +92,7 @@
         <span class="sp"> ~ </span>
         <el-date-picker
           v-model="queryParams.endTime"
-          value-format="yyyy-MM-dd HH:mm:ss"
+          value-format="YYYY-MM-DD HH:mm:ss"
           type="datetime"
           style="width:200px"
           placeholder="结束时间"
@@ -164,7 +164,7 @@
     <el-table ref="tables" v-loading="loading" :data="list" @selection-change="handleSelectionChange" :default-sort="defaultSort" @sort-change="handleSortChange">
       <el-table-column label="会员ID" prop="id" min-width="70"/>
       <el-table-column label="头像" align="center" width="80">
-        <template slot-scope="scope">
+        <template #default="scope">
             <img v-if="scope.row.avatar" class="list-avatar" :src="scope.row.avatar">
             <img v-else class="list-avatar" src="@/assets/images/avatar.png">
         </template>
@@ -172,22 +172,22 @@
       <el-table-column label="会员号" prop="userNo" width="150"/>
       <el-table-column label="名称" align="center" prop="name" />
       <el-table-column label="手机号" align="center" prop="mobile" width="100">
-        <template slot-scope="scope">
+        <template #default="scope">
           <span>{{ scope.row.mobile ? scope.row.mobile : '-' }}</span>
         </template>
       </el-table-column>
       <el-table-column label="会员等级" align="center" prop="gradeId" width="80">
-        <template slot-scope="scope">
+        <template #default="scope">
           <span>{{ scope.row.gradeId ? getName(userGradeList, scope.row.gradeId) : '-' }}</span>
         </template>
       </el-table-column>
       <el-table-column label="所属店铺" align="center" prop="storeId" width="120">
-        <template slot-scope="scope">
+        <template #default="scope">
           <span>{{ scope.row.storeId ? scope.row.storeName: '-' }}</span>
         </template>
       </el-table-column>
       <el-table-column label="余额" align="center" prop="balance">
-        <template slot-scope="scope">
+        <template #default="scope">
           <div><span style="color:red;white-space:nowrap">{{ scope.row.balance ? scope.row.balance.toFixed(2) : '0.00' }}</span></div>
           <el-button
             class="mini-btn"
@@ -199,7 +199,7 @@
         </template>
       </el-table-column>
       <el-table-column label="积分" align="center" prop="point">
-        <template slot-scope="scope">
+        <template #default="scope">
           <div><span style="white-space:nowrap">{{ scope.row.point ? scope.row.point : '0.00' }}</span></div>
           <el-button
             class="mini-btn"
@@ -211,17 +211,17 @@
         </template>
       </el-table-column>
       <el-table-column label="注册时间" align="center" width="160" prop="createTime">
-        <template slot-scope="scope">
+        <template #default="scope">
           <span>{{ parseTime(scope.row.createTime) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="活跃时间" align="center" width="160" prop="updateTime">
-        <template slot-scope="scope">
+        <template #default="scope">
           <span>{{ parseTime(scope.row.updateTime) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="状态" align="center" prop="status">
-        <template slot-scope="scope">
+        <template #default="scope">
           <el-switch
             v-model="scope.row.status"
             active-value="A"
@@ -230,8 +230,16 @@
           ></el-switch>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="170" fixed='right'>
-        <template slot-scope="scope">
+      <el-table-column label="操作" align="center" width="220" fixed='right'>
+        <template #default="scope">
+          <el-button
+            size="mini"
+            type="text"
+            icon="el-icon-view"
+            v-hasPermi="['member:index']"
+            @click="handleDetail(scope.row)"
+            >详情</el-button
+          >
           <el-button
             size="mini"
             type="text"
@@ -250,9 +258,9 @@
                 <span class="el-dropdown-link">
                   <i class="el-icon-d-arrow-right el-icon--right"></i>更多
                 </span>
-            <el-dropdown-menu slot="dropdown">
+            <template #dropdown><el-dropdown-menu >
               <el-dropdown-item command="handleResetPwd" icon="el-icon-key" v-hasPermi="['system:account:edit']">重置密码</el-dropdown-item>
-            </el-dropdown-menu>
+            </el-dropdown-menu></template>
           </el-dropdown>
         </template>
       </el-table-column>
@@ -261,13 +269,13 @@
     <pagination
       v-show="total>0"
       :total="total"
-      :page.sync="queryParams.page"
-      :limit.sync="queryParams.pageSize"
+      v-model:page="queryParams.page"
+      v-model:limit="queryParams.pageSize"
       @pagination="getList"
     />
 
     <!-- 添加或修改对话框 -->
-    <el-dialog :title="title" :visible.sync="open" class="common-dialog" width="800px" append-to-body>
+    <el-dialog :title="title" v-model="open" class="common-dialog" width="800px" append-to-body>
       <el-form ref="form" :model="form" :rules="rules" label-width="120px">
         <el-row>
           <el-col :span="24">
@@ -336,14 +344,14 @@
             <el-form-item label="有效期限">
               <el-date-picker
                 v-model="form.startTime"
-                value-format="yyyy-MM-dd HH:mm:ss"
+                value-format="YYYY-MM-DD HH:mm:ss"
                 type="datetime"
                 placeholder="开始时间"
               ></el-date-picker>
               <span class="sp"> 至 </span>
               <el-date-picker
                 v-model="form.endTime"
-                value-format="yyyy-MM-dd HH:mm:ss"
+                value-format="YYYY-MM-DD HH:mm:ss"
                 type="datetime"
                 placeholder="结束时间"
               ></el-date-picker>
@@ -429,12 +437,206 @@
           </el-col>
         </el-row>
       </el-form>
-      <div slot="footer" class="dialog-footer">
+      <template #footer><div  class="dialog-footer">
         <el-button type="primary" @click="submitForm">确定</el-button>
         <el-button @click="cancel">取消</el-button>
-      </div>
+      </div></template>
     </el-dialog>
 
+    <!-- 会员详情对话框 -->
+    <el-dialog
+      title="会员详情"
+      v-model="detailOpen"
+      class="common-dialog"
+      width="1000px"
+      append-to-body
+    >
+      <el-tabs v-model="detailTab" type="border-card" @tab-change="handleDetailTabChange">
+        <!-- 基础信息 -->
+        <el-tab-pane label="基础信息" name="base">
+          <el-descriptions :column="2" border v-loading="detailLoading" class="member-detail-desc">
+            <el-descriptions-item label="会员ID">{{ memberDetail.id }}</el-descriptions-item>
+            <el-descriptions-item label="会员号">{{ memberDetail.userNo }}</el-descriptions-item>
+            <el-descriptions-item label="名称">{{ memberDetail.name }}</el-descriptions-item>
+            <el-descriptions-item label="手机号">{{ memberDetail.mobile }}</el-descriptions-item>
+            <el-descriptions-item label="会员等级">{{ memberDetail.gradeId ? getName(detailGradeList, memberDetail.gradeId) : '-' }}</el-descriptions-item>
+            <el-descriptions-item label="会员分组">
+              {{ memberDetail.groupInfo ? memberDetail.groupInfo.name : '-' }}
+            </el-descriptions-item>
+            <el-descriptions-item label="性别">
+              {{ memberDetail.sex == 1 ? '男' : (memberDetail.sex == 2 ? '女' : '未知') }}
+            </el-descriptions-item>
+            <el-descriptions-item label="生日">{{ memberDetail.birthday }}</el-descriptions-item>
+            <el-descriptions-item label="身份证">{{ memberDetail.idcard }}</el-descriptions-item>
+            <el-descriptions-item label="车号">{{ memberDetail.carNo }}</el-descriptions-item>
+            <el-descriptions-item label="地址">{{ memberDetail.address }}</el-descriptions-item>
+            <el-descriptions-item label="注册时间">{{ parseTime(memberDetail.createTime) }}</el-descriptions-item>
+            <el-descriptions-item label="状态">
+              {{ memberDetail.status == 'A' ? '正常' : '禁用' }}
+            </el-descriptions-item>
+            <el-descriptions-item label="备注" :span="2">{{ memberDetail.description }}</el-descriptions-item>
+          </el-descriptions>
+        </el-tab-pane>
+
+        <!-- 余额流水 -->
+        <el-tab-pane label="余额流水" name="balance">
+          <el-table :data="balanceList" v-loading="detailListLoading.balance" size="small" border>
+            <el-table-column label="单号" prop="orderSn" min-width="130" />
+            <el-table-column label="变动金额" prop="amount" align="center" width="100" />
+            <el-table-column label="说明" prop="description" min-width="160" />
+            <el-table-column label="操作人" prop="operator" align="center" width="100" />
+            <el-table-column label="时间" align="center" width="160">
+              <template #default="scope">{{ parseTime(scope.row.createTime) }}</template>
+            </el-table-column>
+          </el-table>
+          <pagination
+            v-show="detailTotal.balance > 0"
+            :total="detailTotal.balance"
+            v-model:page="detailQuery.balance.page"
+            v-model:limit="detailQuery.balance.pageSize"
+            @pagination="loadBalanceList"
+          />
+        </el-tab-pane>
+
+        <!-- 积分明细 -->
+        <el-tab-pane label="积分明细" name="point">
+          <el-table :data="pointList" v-loading="detailListLoading.point" size="small" border>
+            <el-table-column label="单号" prop="orderSn" min-width="130" />
+            <el-table-column label="变动积分" prop="amount" align="center" width="100" />
+            <el-table-column label="说明" prop="description" min-width="160" />
+            <el-table-column label="操作人" prop="operator" align="center" width="100" />
+            <el-table-column label="时间" align="center" width="160">
+              <template #default="scope">{{ parseTime(scope.row.createTime) }}</template>
+            </el-table-column>
+          </el-table>
+          <pagination
+            v-show="detailTotal.point > 0"
+            :total="detailTotal.point"
+            v-model:page="detailQuery.point.page"
+            v-model:limit="detailQuery.point.pageSize"
+            @pagination="loadPointList"
+          />
+        </el-tab-pane>
+
+        <!-- 订单列表 -->
+        <el-tab-pane label="订单列表" name="order">
+          <el-table :data="orderList" v-loading="detailListLoading.order" size="small" border>
+            <el-table-column label="订单号" prop="orderSn" min-width="160" />
+            <el-table-column label="订单金额" prop="amount" align="center" width="100" />
+            <el-table-column label="实付金额" prop="payAmount" align="center" width="100" />
+            <el-table-column label="状态" prop="statusText" align="center" width="90" />
+            <el-table-column label="下单时间" align="center" width="160" prop="createTime" />
+          </el-table>
+          <pagination
+            v-show="detailTotal.order > 0"
+            :total="detailTotal.order"
+            v-model:page="detailQuery.order.page"
+            v-model:limit="detailQuery.order.pageSize"
+            @pagination="loadOrderList"
+          />
+        </el-tab-pane>
+
+        <!-- 卡券列表 -->
+        <el-tab-pane label="卡券列表" name="coupon">
+          <el-table :data="couponList" v-loading="detailListLoading.coupon" size="small" border>
+            <el-table-column label="券名称" prop="name" min-width="160" />
+            <el-table-column label="类型" align="center" width="90">
+              <template #default="scope">{{ couponTypeName(scope.row.type) }}</template>
+            </el-table-column>
+            <el-table-column label="面额 / 余额" align="center" width="110">
+              <template #default="scope">
+                {{ scope.row.type === 'P' ? scope.row.balance : scope.row.amount }}
+              </template>
+            </el-table-column>
+            <el-table-column label="券码" prop="code" min-width="140" />
+            <el-table-column label="状态" align="center" width="90">
+              <template #default="scope">{{ couponStatusName(scope.row.status) }}</template>
+            </el-table-column>
+            <el-table-column label="有效期" prop="effectiveDate" align="center" width="140" />
+          </el-table>
+          <pagination
+            v-show="detailTotal.coupon > 0"
+            :total="detailTotal.coupon"
+            v-model:page="detailQuery.coupon.page"
+            v-model:limit="detailQuery.coupon.pageSize"
+            @pagination="loadCouponList"
+          />
+        </el-tab-pane>
+
+        <!-- 统计数据 -->
+        <el-tab-pane label="统计数据" name="statistics">
+          <div class="member-statistics" v-loading="statisticsLoading">
+            <div class="member-stat-item">
+              <div class="label">余额</div>
+              <div class="value">¥{{ formatMoney(statistics.balance) }}</div>
+            </div>
+            <div class="member-stat-item">
+              <div class="label">积分</div>
+              <div class="value">{{ statistics.point || 0 }}</div>
+            </div>
+            <div class="member-stat-item">
+              <div class="label">订单笔数</div>
+              <div class="value">{{ statistics.orderCount || 0 }}</div>
+            </div>
+            <div class="member-stat-item">
+              <div class="label">累计消费金额</div>
+              <div class="value">¥{{ formatMoney(statistics.consumeAmount) }}</div>
+            </div>
+            <div class="member-stat-item">
+              <div class="label">登录次数</div>
+              <div class="value">{{ statistics.loginCount || 0 }}</div>
+            </div>
+            <div class="member-stat-item">
+              <div class="label">优惠券数量</div>
+              <div class="value">{{ statistics.couponCount || 0 }}</div>
+            </div>
+            <div class="member-stat-item">
+              <div class="label">储值卡总金额</div>
+              <div class="value">¥{{ formatMoney(statistics.prestoreAmount) }}</div>
+            </div>
+            <div class="member-stat-item">
+              <div class="label">次卡数量</div>
+              <div class="value">{{ statistics.timerCount || 0 }}</div>
+            </div>
+          </div>
+        </el-tab-pane>
+      </el-tabs>
+      <template #footer><div class="dialog-footer">
+        <el-button @click="detailOpen = false">关闭</el-button>
+      </div></template>
+    </el-dialog>
+
+    <!-- 会员导入结果对话框 -->
+    <el-dialog
+      title="会员导入结果"
+      v-model="importResultVisible"
+      class="common-dialog"
+      width="700px"
+      append-to-body
+    >
+      <div class="import-result-summary">
+        <span>共 <b>{{ importResult.total || 0 }}</b> 个会员</span>
+        <span>成功 <b class="success">{{ importResult.success || 0 }}</b> 个</span>
+        <span>失败 <b class="fail">{{ importResult.fail || 0 }}</b> 个</span>
+      </div>
+      <el-table
+        v-if="importResult.failures && importResult.failures.length > 0"
+        :data="importResult.failures"
+        size="small"
+        border
+        max-height="360"
+      >
+        <el-table-column label="行号" prop="row" align="center" width="70" />
+        <el-table-column label="会员名称" prop="name" min-width="120" />
+        <el-table-column label="会员号" prop="userNo" min-width="130" />
+        <el-table-column label="手机号" prop="mobile" min-width="120" />
+        <el-table-column label="失败原因" prop="reason" min-width="180" />
+      </el-table>
+      <div v-else class="import-result-empty">全部导入成功</div>
+      <template #footer><div class="dialog-footer">
+        <el-button type="primary" @click="importResultVisible = false">知道了</el-button>
+      </div></template>
+    </el-dialog>
     <!-- 余额充值对话框 -->
     <balanceRecharge :showDialog="openBalance" :userId="userId" @closeDialog="closeDialog" @close="closeDialog"/>
 
@@ -444,7 +646,12 @@
 </template>
 
 <script>
-import { getMemberList, updateMemberStatus, getMemberInfo, saveMember, deleteMember, resetMemberPwd } from "@/api/member";
+import { getMemberList, updateMemberStatus, getMemberInfo, getMemberStatistics, saveMember, deleteMember, resetMemberPwd } from "@/api/member";
+
+import { getBalanceList } from "@/api/balance";
+import { getPointList } from "@/api/point";
+import { getOrderList } from "@/api/order";
+import { getUserCouponList } from "@/api/coupon/userCoupon";
 import { getUserTagList } from '@/api/member/userTag'
 import balanceRecharge from "./balanceRecharge";
 import pointRecharge from "./pointRecharge";
@@ -488,6 +695,31 @@ export default {
       openBalance: false,
       // 是否弹层积分
       openPoint: false,
+      // 会员导入结果
+      importResultVisible: false,
+      importResult: {},
+      // 是否显示会员详情对话框
+      detailOpen: false,
+      detailTab: 'base',
+      detailUserId: null,
+      detailLoading: false,
+      statisticsLoading: false,
+      memberDetail: {},
+      detailGradeList: [],
+      statistics: {},
+      detailLoaded: {},
+      balanceList: [],
+      pointList: [],
+      orderList: [],
+      couponList: [],
+      detailListLoading: { balance: false, point: false, order: false, coupon: false },
+      detailTotal: { balance: 0, point: 0, order: 0, coupon: 0 },
+      detailQuery: {
+        balance: { page: 1, pageSize: 10 },
+        point: { page: 1, pageSize: 10 },
+        order: { page: 1, pageSize: 10 },
+        coupon: { page: 1, pageSize: 10 },
+      },
       // 日期范围
       dateRange: [],
       // 默认排序
@@ -691,6 +923,126 @@ export default {
         }
       });
     },
+    // 详情按钮操作
+    handleDetail(row) {
+      this.detailUserId = row.id
+      this.detailTab = 'base'
+      this.memberDetail = {}
+      this.statistics = {}
+      this.detailLoaded = {}
+      this.detailQuery = {
+        balance: { page: 1, pageSize: 10 },
+        point: { page: 1, pageSize: 10 },
+        order: { page: 1, pageSize: 10 },
+        coupon: { page: 1, pageSize: 10 },
+      }
+      this.detailOpen = true
+      this.loadMemberDetail()
+      this.loadMemberStatistics()
+    },
+    loadMemberDetail() {
+      if (!this.detailUserId) return
+      this.detailLoading = true
+      getMemberInfo(this.detailUserId)
+        .then((response) => {
+          this.memberDetail = response.data.memberInfo || {}
+          this.detailGradeList = response.data.userGradeList || []
+          this.detailLoading = false
+        })
+        .catch(() => {
+          this.detailLoading = false
+        })
+    },
+    loadMemberStatistics() {
+      if (!this.detailUserId) return
+      this.statisticsLoading = true
+      getMemberStatistics(this.detailUserId)
+        .then((response) => {
+          this.statistics = response.data || {}
+          this.statisticsLoading = false
+        })
+        .catch(() => {
+          this.statisticsLoading = false
+        })
+    },
+    // Tab 切换时懒加载明细列表
+    handleDetailTabChange(tabName) {
+      const name = typeof tabName === 'string' ? tabName : (tabName && tabName.props ? tabName.props.name : tabName && tabName.name)
+      if (this.detailLoaded[name]) return
+      if (name === 'balance') this.loadBalanceList()
+      else if (name === 'point') this.loadPointList()
+      else if (name === 'order') this.loadOrderList()
+      else if (name === 'coupon') this.loadCouponList()
+    },
+    loadBalanceList() {
+      this.detailListLoading.balance = true
+      getBalanceList({ userId: this.detailUserId, ...this.detailQuery.balance })
+        .then((response) => {
+          const p = response.data.paginationResponse || {}
+          this.balanceList = p.content || []
+          this.detailTotal.balance = p.totalElements || 0
+          this.detailLoaded.balance = true
+          this.detailListLoading.balance = false
+        })
+        .catch(() => {
+          this.detailListLoading.balance = false
+        })
+    },
+    loadPointList() {
+      this.detailListLoading.point = true
+      getPointList({ userId: this.detailUserId, ...this.detailQuery.point })
+        .then((response) => {
+          const p = response.data.paginationResponse || {}
+          this.pointList = p.content || []
+          this.detailTotal.point = p.totalElements || 0
+          this.detailLoaded.point = true
+          this.detailListLoading.point = false
+        })
+        .catch(() => {
+          this.detailListLoading.point = false
+        })
+    },
+    loadOrderList() {
+      this.detailListLoading.order = true
+      getOrderList({ userId: this.detailUserId, ...this.detailQuery.order })
+        .then((response) => {
+          const p = response.data.paginationResponse || {}
+          this.orderList = p.content || []
+          this.detailTotal.order = p.totalElements || 0
+          this.detailLoaded.order = true
+          this.detailListLoading.order = false
+        })
+        .catch(() => {
+          this.detailListLoading.order = false
+        })
+    },
+    loadCouponList() {
+      this.detailListLoading.coupon = true
+      getUserCouponList({ userId: this.detailUserId, ...this.detailQuery.coupon })
+        .then((response) => {
+          const p = response.data.paginationResponse || {}
+          this.couponList = p.content || []
+          this.detailTotal.coupon = p.totalElements || 0
+          this.detailLoaded.coupon = true
+          this.detailListLoading.coupon = false
+        })
+        .catch(() => {
+          this.detailListLoading.coupon = false
+        })
+    },
+    couponTypeName(type) {
+      if (type === 'C') return '优惠券'
+      if (type === 'P') return '储值卡'
+      if (type === 'T') return '次卡'
+      return '-'
+    },
+    couponStatusName(status) {
+      const names = { A: '未使用', B: '已使用', C: '已过期', D: '已删除', E: '待领取' }
+      return names[status] || '-'
+    },
+    formatMoney(value) {
+      return Number(value || 0).toFixed(2)
+    },
     // 修改按钮操作
     handleUpdate(row) {
       this.reset();
@@ -747,7 +1099,14 @@ export default {
     handleUploadSuccess(data) {
       if (data && data.code == '200') {
         this.getList();
-        this.$modal.msgSuccess('会员导入成功');
+        const result = data.data || {};
+        const fail = result.fail || 0;
+        if (fail > 0) {
+          this.importResult = result;
+          this.importResultVisible = true;
+        } else {
+          this.$modal.msgSuccess('会员导入成功，共导入 ' + (result.total || 0) + ' 个会员');
+        }
       } else {
         this.$modal.msgError((data && data.message) ? data.message : '会员导入失败');
       }
@@ -758,7 +1117,7 @@ export default {
 };
 </script>
 <style scoped lang="scss">
-::v-deep .upload-template .el-upload {
+:deep(.upload-template .el-upload) {
   height: auto;
   width: auto;
   line-height: 30px;
@@ -766,5 +1125,64 @@ export default {
 }
 .action {
   margin-left: 30px
+}
+.member-detail-desc {
+  min-height: 180px;
+}
+.member-statistics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  min-height: 120px;
+  padding: 4px;
+}
+.member-stat-item {
+  padding: 16px 12px;
+  border: 1px solid #ebeef5;
+  border-radius: 6px;
+  text-align: center;
+  background: #fafafa;
+}
+.member-stat-item .label {
+  font-size: 12px;
+  color: #909399;
+  margin-bottom: 8px;
+}
+.member-stat-item .value {
+  font-size: 18px;
+  font-weight: 600;
+  color: #303133;
+}
+:deep(.mini-btn.el-button) {
+  height: 22px;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 20px;
+  background-color: #eaf7f5;
+  border-color: #a9dcd6;
+  color: #3a9e97;
+  &:hover, &:focus {
+    background-color: #d9f0ec;
+    border-color: #8ecfc8;
+    color: #2b857f;
+  }
+}
+.import-result-summary {
+  margin-bottom: 12px;
+  font-size: 14px;
+  span {
+    margin-right: 24px;
+  }
+  b.success {
+    color: #67c23a;
+  }
+  b.fail {
+    color: #f56c6c;
+  }
+}
+.import-result-empty {
+  text-align: center;
+  color: #909399;
+  padding: 20px 0;
 }
 </style>

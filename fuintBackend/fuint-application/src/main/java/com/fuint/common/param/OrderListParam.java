@@ -56,7 +56,7 @@ public class OrderListParam extends PageParam implements Serializable {
     @Schema(description="会员手机号")
     private String mobile;
 
-    @Schema(description="订单模式，1）oneself：自取，2）express：配送")
+    @Schema(description="订单模式，dineIn：堂食，pickup：到店自取，express：外卖配送（oneself 为历史自取值，按堂食筛选）")
     private String orderMode;
 
     @Schema(description="员工ID（销售人员）")

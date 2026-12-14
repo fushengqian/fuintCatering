@@ -175,9 +175,10 @@
           Api.home()
             .then(result => {
                  app.imagePath = result.data.imagePath || app.imagePath || '';
+                 const page = result.data.page;
                  // 优先使用后台装修配置
-                 if (result.data.page && result.data.page.components && result.data.page.components.length > 0) {
-                     app.pageItems = result.data.page.components;
+                 if (page && page.components && page.components.length > 0) {
+                     app.pageItems = page.components;
                  } else {
                      // 未装修时回退默认点餐数据（兼容现网首页）
                      app.pageItems = [];
@@ -239,6 +240,11 @@
             settingApi.systemConfig()
              .then(result => {
                  app.storeInfo = result.data.storeInfo;
+                 // 订单模式入口按商户设置动态展示（堂食/到店自取/外卖配送）
+                 const orderModeList = result.data.orderModeList || [];
+                 uni.setStorageSync('orderModeList', orderModeList);
+                 // 组件可能先于本请求挂载，发事件同步，避免入口按“全部启用”停留
+                 uni.$emit('orderModeListChanged', orderModeList);
                  // 扫码指定的门店不存在或已停用时，后端已回退到其他门店
                  // （跨商户切店属于正常场景，不在此列）
                  if (result.data.storeUnavailable && app.requestedStoreId > 0) {

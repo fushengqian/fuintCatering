@@ -3,6 +3,7 @@ package com.fuint.module.clientApi.controller;
 import com.fuint.common.dto.common.ParamDto;
 import com.fuint.common.dto.member.UserInfo;
 import com.fuint.common.dto.merchant.StoreInfo;
+import com.fuint.common.enums.OrderModeEnum;
 import com.fuint.common.enums.OrderSettingEnum;
 import com.fuint.common.enums.SettingTypeEnum;
 import com.fuint.common.enums.StatusEnum;
@@ -215,12 +216,47 @@ public class ClientSystemController extends BaseController {
         result.put("storeInfo", storeInfo);
         result.put("payTypeList", payTypeList);
         result.put("tableInfo", tableInfo);
+        // 订单模式入口（按商户设置过滤）
+        // merchantNo 请求头可能尚未写入（如小程序首次进入），此时用门店/桌码解析出的商户兜底，
+        // 否则会查不到开关而返回全部模式，导致已关闭的入口仍然显示
+        Integer settingMerchantId = merchantId;
+        if ((settingMerchantId == null || settingMerchantId <= 0) && storeInfo != null && storeInfo.getMerchantId() != null) {
+            settingMerchantId = storeInfo.getMerchantId();
+        }
+        if ((settingMerchantId == null || settingMerchantId <= 0) && tableInfo != null && tableInfo.getStoreId() != null) {
+            MtStore tableStore = storeService.queryStoreById(tableInfo.getStoreId());
+            if (tableStore != null && tableStore.getMerchantId() != null) {
+                settingMerchantId = tableStore.getMerchantId();
+            }
+        }
+        final Integer effectiveSettingMerchantId = settingMerchantId;
+        List<ParamDto> orderModeList = OrderModeEnum.getOrderModeList().stream()
+                .filter(mode -> isModeEnabled(effectiveSettingMerchantId, mode.getKey()))
+                .collect(java.util.stream.Collectors.toList());
+        result.put("orderModeList", orderModeList);
         result.put("payFirst", payFirst);
         result.put("peopleNum", peopleNum);
         // 指定的门店是否不可用(前端据此提示用户已切换到其他门店)
         result.put("storeUnavailable", storeUnavailable);
 
         return getSuccessResult(result);
+    }
+
+    /** 商户是否启用指定订单模式（未配置默认启用） */
+    private boolean isModeEnabled(Integer merchantId, String orderMode) {
+        OrderSettingEnum setting = null;
+        if (OrderModeEnum.DINE_IN.getKey().equals(orderMode)) {
+            setting = OrderSettingEnum.ENABLE_DINE_IN;
+        } else if (OrderModeEnum.PICKUP.getKey().equals(orderMode)) {
+            setting = OrderSettingEnum.ENABLE_PICKUP;
+        } else if (OrderModeEnum.EXPRESS.getKey().equals(orderMode)) {
+            setting = OrderSettingEnum.ENABLE_EXPRESS;
+        }
+        if (setting == null) {
+            return false;
+        }
+        MtSetting mtSetting = settingService.querySettingByName(merchantId, SettingTypeEnum.ORDER.getKey(), setting.getKey());
+        return mtSetting == null || !YesOrNoEnum.NO.getKey().equals(mtSetting.getValue());
     }
 
     /**
