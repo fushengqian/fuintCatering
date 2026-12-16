@@ -6,6 +6,10 @@
         <if test="storeId != null and storeId != ''">
             AND t.STORE_ID = #{storeId}
         </if>
+        <if test="areaId != null and areaId >= 0">
+            AND t.AREA_ID = #{areaId}
+        </if>
+        ORDER BY t.SORT ASC, t.ID ASC
     </select>
 
     <select id="queryTableByTableCode" resultType="com.fuint.repository.model.MtTable">

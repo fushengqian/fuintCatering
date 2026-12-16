@@ -6,6 +6,7 @@ import com.fuint.common.param.TableAreaPage;
 import com.fuint.framework.exception.BusinessCheckException;
 import com.fuint.framework.pagination.PaginationResponse;
 import com.fuint.repository.model.MtTableArea;
+import java.util.List;
 
 /**
  * 桌码区域业务接口
@@ -22,6 +23,11 @@ public interface TableAreaService extends IService<MtTableArea> {
      * @return
      */
     PaginationResponse<MtTableArea> queryTableAreaListByPagination(TableAreaPage tableAreaPage);
+
+    /**
+     * 获取启用的桌码区域列表（供桌码筛选/收银预览使用）
+     */
+    List<MtTableArea> getActiveAreaList(Integer merchantId, Integer storeId);
 
     /**
      * 添加桌码区域

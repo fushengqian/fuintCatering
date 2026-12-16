@@ -14,7 +14,7 @@ import java.util.List;
  */
 public interface MtTableMapper extends BaseMapper<MtTable> {
 
-    List<MtTable> getActiveTableList(@Param("merchantId") Integer merchantId, @Param("storeId") Integer storeId);
+    List<MtTable> getActiveTableList(@Param("merchantId") Integer merchantId, @Param("storeId") Integer storeId, @Param("areaId") Integer areaId);
 
     MtTable queryTableByTableCode(@Param("storeId") Integer storeId, @Param("code") String code);
 

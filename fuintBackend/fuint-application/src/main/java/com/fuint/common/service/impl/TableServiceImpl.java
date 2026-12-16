@@ -94,6 +94,10 @@ public class TableServiceImpl extends ServiceImpl<MtTableMapper, MtTable> implem
         if (StringUtils.isNotBlank(storeId)) {
             lambdaQueryWrapper.eq(MtTable::getStoreId, storeId);
         }
+        String areaId = paginationRequest.getSearchParams().get("areaId") == null ? "" : paginationRequest.getSearchParams().get("areaId").toString();
+        if (StringUtils.isNotBlank(areaId)) {
+            lambdaQueryWrapper.eq(MtTable::getAreaId, areaId);
+        }
 
         String code = paginationRequest.getSearchParams().get("code") == null ? "" : paginationRequest.getSearchParams().get("code").toString();
         if (StringUtils.isNotBlank(code)) {
@@ -233,6 +237,9 @@ public class TableServiceImpl extends ServiceImpl<MtTableMapper, MtTable> implem
         if (mtTable.getSort() != null) {
             table.setSort(mtTable.getSort());
         }
+        if (mtTable.getAreaId() != null) {
+            table.setAreaId(mtTable.getAreaId());
+        }
         if (mtTable.getOperator() != null) {
             table.setOperator(mtTable.getOperator());
         }
@@ -287,7 +294,7 @@ public class TableServiceImpl extends ServiceImpl<MtTableMapper, MtTable> implem
      */
     @Override
     public List<HangUpDto> getHangUpList(TableParam tableParam) throws BusinessCheckException {
-        List<MtTable> tableList = mtTableMapper.getActiveTableList(tableParam.getMerchantId(), tableParam.getStoreId());
+        List<MtTable> tableList = mtTableMapper.getActiveTableList(tableParam.getMerchantId(), tableParam.getStoreId(), tableParam.getAreaId());
         List<HangUpDto> dataList = new ArrayList<>();
         for (MtTable mtTable : tableList) {
             List<MtCart> cartList = cartService.getCartByTableId(mtTable.getId());
@@ -330,7 +337,7 @@ public class TableServiceImpl extends ServiceImpl<MtTableMapper, MtTable> implem
      */
     @Override
     public List<TableDto> getTableList(TableParam tableParam) {
-        List<MtTable> tableList = mtTableMapper.getActiveTableList(tableParam.getMerchantId(), tableParam.getStoreId());
+        List<MtTable> tableList = mtTableMapper.getActiveTableList(tableParam.getMerchantId(), tableParam.getStoreId(), tableParam.getAreaId());
         List<TableDto> dataList = new ArrayList<>();
         for (MtTable mtTable : tableList) {
              UserOrderDto orderInfo = orderService.getOrderInfoByTableId(mtTable.getId());

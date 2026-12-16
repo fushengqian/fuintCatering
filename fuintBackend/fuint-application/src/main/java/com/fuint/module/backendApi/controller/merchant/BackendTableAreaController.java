@@ -73,6 +73,18 @@ public class BackendTableAreaController extends BaseController {
     }
 
     /**
+     * 启用的桌码区域列表（供桌码筛选/收银预览使用）
+     */
+    @Operation(summary="启用的桌码区域列表")
+    @RequestMapping(value = "/activeList", method = RequestMethod.GET)
+    @CrossOrigin
+    public ResponseObject activeList() throws BusinessCheckException {
+        AccountInfo accountInfo = TokenUtil.getAccountInfo();
+        List<MtTableArea> areaList = tableAreaService.getActiveAreaList(accountInfo.getMerchantId(), accountInfo.getStoreId());
+        return getSuccessResult(areaList);
+    }
+
+    /**
      * 更新桌码区域状态
      */
     @Operation(summary="更新桌码区域状态")
@@ -105,6 +117,9 @@ public class BackendTableAreaController extends BaseController {
         String id = params.get("id") == null ? "" : params.get("id").toString();
         String status = params.get("status") == null ? StatusEnum.ENABLED.getKey() : params.get("status").toString();
         String storeId = params.get("storeId") == null ? "0" : params.get("storeId").toString();
+        String name = params.get("name") == null ? "" : params.get("name").toString();
+        String description = params.get("description") == null ? "" : params.get("description").toString();
+        String sort = params.get("sort") == null ? "0" : params.get("sort").toString();
 
         AccountInfo accountInfo = TokenUtil.getAccountInfo();
         MtTableArea mtTableArea = new MtTableArea();
@@ -112,6 +127,12 @@ public class BackendTableAreaController extends BaseController {
         mtTableArea.setStatus(status);
         mtTableArea.setStoreId(Integer.parseInt(storeId));
         mtTableArea.setMerchantId(accountInfo.getMerchantId());
+        mtTableArea.setName(name);
+        mtTableArea.setDescription(description);
+        mtTableArea.setSort(Integer.parseInt(sort));
+        if (StringUtil.isEmpty(name)) {
+            return getFailureResult(201, "区域名称不能为空");
+        }
         if (StringUtil.isNotEmpty(id)) {
             mtTableArea.setId(Integer.parseInt(id));
             tableAreaService.updateTableArea(mtTableArea, accountInfo);

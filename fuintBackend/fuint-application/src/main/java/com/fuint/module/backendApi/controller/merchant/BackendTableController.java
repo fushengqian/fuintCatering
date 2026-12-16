@@ -7,6 +7,7 @@ import com.fuint.common.enums.TableUseStatusEnum;
 import com.fuint.common.param.StatusParam;
 import com.fuint.common.service.SettingService;
 import com.fuint.common.service.StoreService;
+import com.fuint.common.service.TableAreaService;
 import com.fuint.common.service.TableService;
 import com.fuint.common.util.TokenUtil;
 import com.fuint.framework.exception.BusinessCheckException;
@@ -16,6 +17,7 @@ import com.fuint.framework.web.BaseController;
 import com.fuint.framework.web.ResponseObject;
 import com.fuint.repository.model.MtStore;
 import com.fuint.repository.model.MtTable;
+import com.fuint.repository.model.MtTableArea;
 import com.fuint.utils.StringUtil;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.Operation;
@@ -46,6 +48,11 @@ public class BackendTableController extends BaseController {
     private TableService tableService;
 
     /**
+     * 桌码区域服务接口
+     */
+    private TableAreaService tableAreaService;
+
+    /**
      * 系统设置服务接口
      * */
     private SettingService settingService;
@@ -68,6 +75,7 @@ public class BackendTableController extends BaseController {
         String code = request.getParameter("code");
         String status = request.getParameter("status");
         String searchStoreId = request.getParameter("storeId");
+        String searchAreaId = request.getParameter("areaId");
 
         AccountInfo accountInfo = TokenUtil.getAccountInfo();
         Integer storeId = accountInfo.getStoreId();
@@ -85,16 +93,21 @@ public class BackendTableController extends BaseController {
         if (StringUtil.isNotEmpty(searchStoreId)) {
             params.put("storeId", searchStoreId);
         }
+        if (StringUtil.isNotEmpty(searchAreaId)) {
+            params.put("areaId", searchAreaId);
+        }
         if (storeId != null && storeId > 0) {
             params.put("storeId", storeId);
         }
         PaginationResponse<MtTable> paginationResponse = tableService.queryTableListByPagination(new PaginationRequest(page, pageSize, params));
 
         List<MtStore> storeList = storeService.getActiveStoreList(accountInfo.getMerchantId(), accountInfo.getStoreId(), null);
+        List<MtTableArea> areaList = tableAreaService.getActiveAreaList(accountInfo.getMerchantId(), accountInfo.getStoreId());
 
         Map<String, Object> result = new HashMap<>();
         result.put("imagePath", settingService.getUploadBasePath());
         result.put("storeList", storeList);
+        result.put("areaList", areaList);
         result.put("paginationResponse", paginationResponse);
 
         return getSuccessResult(result);
@@ -138,12 +151,14 @@ public class BackendTableController extends BaseController {
         String description = params.get("description") == null ? "" : params.get("description").toString();
         String maxPeople = params.get("maxPeople") == null ? "0" : params.get("maxPeople").toString();
         String useStatus = params.get("useStatus") == null ? TableUseStatusEnum.AVAILABLE.getKey() : params.get("useStatus").toString();
+        String areaId = params.get("areaId") == null ? "0" : params.get("areaId").toString();
 
         AccountInfo accountInfo = TokenUtil.getAccountInfo();
         MtTable mtTable = new MtTable();
         mtTable.setOperator(accountInfo.getAccountName());
         mtTable.setStatus(status);
         mtTable.setStoreId(Integer.parseInt(storeId));
+        mtTable.setAreaId(Integer.parseInt(areaId));
         mtTable.setSort(Integer.parseInt(sort));
         mtTable.setMerchantId(accountInfo.getMerchantId());
         mtTable.setCode(code);

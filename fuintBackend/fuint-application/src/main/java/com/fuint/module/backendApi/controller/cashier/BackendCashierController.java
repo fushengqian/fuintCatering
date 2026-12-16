@@ -103,6 +103,11 @@ public class BackendCashierController extends BaseController {
     private TableService tableService;
 
     /**
+     * 桌码区域服务接口
+     */
+    private TableAreaService tableAreaService;
+
+    /**
      * 收银台初始化
      */
     @Operation(summary="收银台初始化")
@@ -147,6 +152,7 @@ public class BackendCashierController extends BaseController {
         result.put("goodsList", goodsData.get("goodsList"));
         result.put("totalGoods", goodsData.get("total"));
         result.put("cateList", cateList);
+        result.put("areaList", tableAreaService.getActiveAreaList(accountInfo.getMerchantId(), storeId));
 
         return getSuccessResult(result);
     }
@@ -366,6 +372,19 @@ public class BackendCashierController extends BaseController {
         }
         List<HangUpDto> tableList = tableService.getHangUpList(tableParam);
         return getSuccessResult(tableList);
+    }
+
+    /**
+     * 获取桌台区域列表
+     */
+    @Operation(summary="获取桌台区域列表")
+    @RequestMapping(value = "/getTableAreaList", method = RequestMethod.GET)
+    @CrossOrigin
+    @PreAuthorize("@pms.hasPermission('cashier:index')")
+    public ResponseObject getTableAreaList() {
+        AccountInfo accountInfo = TokenUtil.getAccountInfo();
+        Integer storeId = (accountInfo.getStoreId() == null || accountInfo.getStoreId() < 1) ? 0 : accountInfo.getStoreId();
+        return getSuccessResult(tableAreaService.getActiveAreaList(accountInfo.getMerchantId(), storeId));
     }
 
     /**

@@ -52,6 +52,12 @@ public class TableAreaServiceImpl extends ServiceImpl<MtTableAreaMapper, MtTable
         Page<MtTableArea> pageHelper = PageHelper.startPage(tableAreaPage.getPage(), tableAreaPage.getPageSize());
         LambdaQueryWrapper<MtTableArea> lambdaQueryWrapper = Wrappers.lambdaQuery();
         lambdaQueryWrapper.ne(MtTableArea::getStatus, StatusEnum.DISABLE.getKey());
+        if (tableAreaPage.getMerchantId() != null && tableAreaPage.getMerchantId() > 0) {
+            lambdaQueryWrapper.eq(MtTableArea::getMerchantId, tableAreaPage.getMerchantId());
+        }
+        if (tableAreaPage.getStoreId() != null && tableAreaPage.getStoreId() > 0) {
+            lambdaQueryWrapper.eq(MtTableArea::getStoreId, tableAreaPage.getStoreId());
+        }
 
         String name = tableAreaPage.getName();
         if (StringUtils.isNotBlank(name)) {
@@ -73,6 +79,20 @@ public class TableAreaServiceImpl extends ServiceImpl<MtTableAreaMapper, MtTable
         paginationResponse.setContent(dataList);
 
         return paginationResponse;
+    }
+
+    @Override
+    public List<MtTableArea> getActiveAreaList(Integer merchantId, Integer storeId) {
+        LambdaQueryWrapper<MtTableArea> wrapper = Wrappers.lambdaQuery();
+        wrapper.eq(MtTableArea::getStatus, StatusEnum.ENABLED.getKey());
+        if (merchantId != null && merchantId > 0) {
+            wrapper.eq(MtTableArea::getMerchantId, merchantId);
+        }
+        if (storeId != null && storeId > 0) {
+            wrapper.eq(MtTableArea::getStoreId, storeId);
+        }
+        wrapper.orderByAsc(MtTableArea::getSort, MtTableArea::getId);
+        return mtTableAreaMapper.selectList(wrapper);
     }
 
     /**
@@ -118,13 +138,31 @@ public class TableAreaServiceImpl extends ServiceImpl<MtTableAreaMapper, MtTable
     @Override
     @Transactional(rollbackFor = Exception.class)
     @OperationServiceLog(description = "更新桌码区域")
-    public MtTableArea updateTableArea(MtTableArea mtTableArea, AccountInfo accountInfo) throws BusinessCheckException {
-        mtTableArea = queryTableAreaById(mtTableArea.getId());
+    public MtTableArea updateTableArea(MtTableArea param, AccountInfo accountInfo) throws BusinessCheckException {
+        MtTableArea mtTableArea = queryTableAreaById(param.getId());
         if (mtTableArea == null) {
             throw new BusinessCheckException("该桌码区域状态异常");
         }
         if (accountInfo.getMerchantId() > 0 && !accountInfo.getMerchantId().equals(mtTableArea.getMerchantId())) {
             throw new BusinessCheckException("不同商户，无操作权限");
+        }
+        if (param.getName() != null) {
+            mtTableArea.setName(param.getName());
+        }
+        if (param.getDescription() != null) {
+            mtTableArea.setDescription(param.getDescription());
+        }
+        if (param.getSort() != null) {
+            mtTableArea.setSort(param.getSort());
+        }
+        if (param.getStoreId() != null) {
+            mtTableArea.setStoreId(param.getStoreId());
+        }
+        if (param.getStatus() != null) {
+            mtTableArea.setStatus(param.getStatus());
+        }
+        if (param.getOperator() != null) {
+            mtTableArea.setOperator(param.getOperator());
         }
         mtTableArea.setUpdateTime(new Date());
         mtTableAreaMapper.updateById(mtTableArea);
