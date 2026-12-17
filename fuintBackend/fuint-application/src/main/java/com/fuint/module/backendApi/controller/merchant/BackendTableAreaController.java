@@ -52,7 +52,7 @@ public class BackendTableAreaController extends BaseController {
     @Operation(summary="桌码区域列表查询")
     @RequestMapping(value = "/list", method = RequestMethod.GET)
     @CrossOrigin
-    @PreAuthorize("@pms.hasPermission('tableArea:list')")
+    @PreAuthorize("@pms.hasPermission('tableArea:list') or @pms.hasPermission('table:index')")
     public ResponseObject list(@ModelAttribute TableAreaPage tableAreaPage) throws BusinessCheckException {
         AccountInfo accountInfo = TokenUtil.getAccountInfo();
         if (accountInfo.getMerchantId() != null && accountInfo.getMerchantId() > 0) {
@@ -90,7 +90,7 @@ public class BackendTableAreaController extends BaseController {
     @Operation(summary="更新桌码区域状态")
     @RequestMapping(value = "/updateStatus", method = RequestMethod.POST)
     @CrossOrigin
-    @PreAuthorize("@pms.hasPermission('tableArea:edit')")
+    @PreAuthorize("@pms.hasPermission('tableArea:edit') or @pms.hasPermission('table:index')")
     public ResponseObject updateStatus(@RequestBody StatusParam params) throws BusinessCheckException {
         AccountInfo accountInfo = TokenUtil.getAccountInfo();
 
@@ -112,7 +112,7 @@ public class BackendTableAreaController extends BaseController {
     @Operation(summary="保存桌码区域")
     @RequestMapping(value = "/save", method = RequestMethod.POST)
     @CrossOrigin
-    @PreAuthorize("@pms.hasPermission('tableArea:add')")
+    @PreAuthorize("@pms.hasPermission('tableArea:add') or @pms.hasPermission('table:index')")
     public ResponseObject saveHandler(@RequestBody Map<String, Object> params) throws BusinessCheckException {
         String id = params.get("id") == null ? "" : params.get("id").toString();
         String status = params.get("status") == null ? StatusEnum.ENABLED.getKey() : params.get("status").toString();
@@ -149,7 +149,7 @@ public class BackendTableAreaController extends BaseController {
     @Operation(summary="获取桌码区域详情")
     @RequestMapping(value = "/info/{id}", method = RequestMethod.GET)
     @CrossOrigin
-    @PreAuthorize("@pms.hasPermission('tableArea:list')")
+    @PreAuthorize("@pms.hasPermission('tableArea:list') or @pms.hasPermission('table:index')")
     public ResponseObject info(@PathVariable("id") Integer id) throws BusinessCheckException {
         MtTableArea tableAreaInfo = tableAreaService.queryTableAreaById(id);
 
