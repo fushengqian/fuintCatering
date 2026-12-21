@@ -1,5 +1,6 @@
 package com.fuint.common.service.impl;
 
+import java.math.BigDecimal;
 import com.alibaba.fastjson.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -271,10 +272,10 @@ public class PrinterServiceImpl extends ServiceImpl<MtPrinterMapper, MtPrinter> 
                      }
                      if (goodsIds != null && goodsIds.size() > 0) {
                          if (goodsIds.contains(goodsDto.getGoodsId())) {
-                             printContent.append(NoteFormatter.formatPrintOrderItem(name, goodsDto.getNum(), Double.parseDouble(goodsDto.getPrice()), PRINT_PAPER_WIDTH));
+                             printContent.append(NoteFormatter.formatPrintOrderItem(name, goodsDto.getNum(), new BigDecimal(goodsDto.getPrice()), PRINT_PAPER_WIDTH));
                          }
                      } else {
-                         printContent.append(NoteFormatter.formatPrintOrderItem(name, goodsDto.getNum(), Double.parseDouble(goodsDto.getPrice()), PRINT_PAPER_WIDTH));
+                         printContent.append(NoteFormatter.formatPrintOrderItem(name, goodsDto.getNum(), new BigDecimal(goodsDto.getPrice()), PRINT_PAPER_WIDTH));
                      }
                 }
             }
