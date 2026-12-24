@@ -174,6 +174,7 @@
 <script>
   import { RefundStatusEnum, RefundTypeEnum } from '@/common/enum/order/refund'
   import * as RefundApi from '@/api/refund'
+  import { getTabbar } from '@/api/tabbar'
 
   export default {
     data() {
@@ -258,10 +259,34 @@
           RefundApi.detail(app.refundId)
             .then(result => {
               app.detail = result.data;
+              // 并行获取后端下发的图片上传根路径（OSS/本地存储权威域名），用于补全凭证相对路径
+              getTabbar().then(tabbarRes => {
+                const imagePath = (tabbarRes && tabbarRes.data && tabbarRes.data.imagePath) || ''
+                app.normalizeVoucherImages(app.detail, imagePath)
+              }).catch(() => app.normalizeVoucherImages(app.detail, ''))
               resolve()
             })
             .catch(err => reject(err))
         })
+      },
+
+      // 补全凭证图片路径（优先后端下发 imagePath，其次按商品图域名推导，过滤无效值）
+      normalizeVoucherImages(detail, imagePath) {
+        if (!detail || !Array.isArray(detail.imageList)) return
+        let base = (imagePath || '').replace(/\/$/, '')
+        if (!base) {
+          const goods = detail.orderInfo && detail.orderInfo.goods
+          if (goods && goods.length && goods[0].image) {
+            const match = goods[0].image.match(/^(.*?)(?=\/(?:uploads|static)\/)/)
+            if (match) base = match[1]
+          }
+        }
+        detail.imageList = detail.imageList
+          .filter(item => item && typeof item === 'string' && item.indexOf('[object Object]') === -1)
+          .map(item => {
+            if (item.indexOf('http') === 0 || item.indexOf('data:') === 0) return item
+            return base ? base + (item.charAt(0) === '/' ? item : '/' + item) : item
+          })
       },
 
       // 跳转商品详情页
@@ -271,8 +296,7 @@
 
       // 凭证图片预览
       handlePreviewImages(index) {
-        const { detail: { images } } = this
-        const imageUrls = images.map(item => item.image_url)
+        const imageUrls = (this.detail && this.detail.imageList) || []
         uni.previewImage({
           current: imageUrls[index],
           urls: imageUrls

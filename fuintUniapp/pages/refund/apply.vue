@@ -54,7 +54,7 @@
     </view>
 
     <!-- 上传凭证 -->
-    <view class="row-voucher b-f m-top20" v-if="false">
+    <view class="row-voucher b-f m-top20">
       <view class="row-title">上传凭证 (最多6张)</view>
       <view class="image-list">
         <!-- 图片列表 -->
@@ -147,14 +147,35 @@
       // 选择图片
       chooseImage() {
         const app = this
-        const oldImageList = app.imageList
-        // 选择图片
+        const oldImageList = app.imageList || []
+        const remain = maxImageLength - oldImageList.length
+        if (remain <= 0) return
         uni.chooseImage({
-          count: maxImageLength - oldImageList.length,
+          count: remain,
           sizeType: ['original', 'compressed'], // 可以指定是原图还是压缩图，默认二者都有
           sourceType: ['album', 'camera'], // 可以指定来源是相册还是相机，默认二者都有
-          success({ tempFiles }) {
-            app.imageList = oldImageList.concat(tempFiles)
+          success(res) {
+            // 部分端仅返回 tempFilePaths，兼容构造为含 path 的对象数组（与 UploadApi.image 入参一致）
+            let picked = res.tempFiles
+            if (!Array.isArray(picked) || !picked.length) {
+              picked = (res.tempFilePaths || []).map(path => ({ path }))
+            }
+            picked = picked
+              .map(f => (typeof f === 'string' ? { path: f } : f))
+              .filter(f => f && f.path)
+            app.imageList = oldImageList.concat(picked)
+          },
+          fail(err) {
+            const errMsg = (err && err.errMsg) || ''
+            if (errMsg.indexOf('cancel') !== -1) return
+            console.error('[refund chooseImage fail]', err)
+            let tip = '选择图片失败，请重试'
+            if (errMsg.indexOf('privacy') !== -1 || errMsg.indexOf('scope') !== -1 || errMsg.indexOf('auth') !== -1) {
+              tip = '未获取相册/相机权限，请在微信「设置-隐私」中授权后重试'
+            } else if (errMsg) {
+              tip = '选择图片失败：' + errMsg.replace(/^chooseImage:fail\s*/, '')
+            }
+            app.$error(tip)
           }
         });
       },
@@ -210,9 +231,11 @@
         return new Promise((resolve, reject) => {
           if (imageList.length > 0) {
             UploadApi.image(imageList)
-              .then(fileIds => {
-                app.formData.images = fileIds
-                resolve(fileIds)
+              .then(results => {
+                // 上传返回对象数组（含 fileName/domain 等），与系统图片字段规范一致，存相对路径 fileName
+                const fileNames = (results || []).map(item => (typeof item === 'string' ? item : item && item.fileName)).filter(Boolean)
+                app.formData.images = fileNames
+                resolve(fileNames)
               })
               .catch(err => reject(err))
           } else {
@@ -227,7 +250,8 @@
 
 <style lang="scss" scoped>
   .container {
-    padding-bottom: 100rpx;
+    // 底部固定操作栏约 210rpx，需留出足够空间避免遮挡上传凭证
+    padding-bottom: 260rpx;
   }
 
   .row-title {
@@ -295,7 +319,7 @@
 
     .textarea {
       width: 100%;
-      height: 220rpx;
+      height: 120rpx;
       padding: 12rpx;
       border: 1rpx solid #e8e8e8;
       border-radius: 5rpx;
@@ -352,7 +376,8 @@
         flex-direction: column;
         justify-content: center;
         align-items: center;
-        border: 1rpx dashed #ccc;
+        border: 2rpx dashed #ddd;
+        box-sizing: border-box;
         color: #ccc;
 
         .choose-icon {

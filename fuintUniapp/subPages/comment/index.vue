@@ -142,14 +142,30 @@
       // 选择图片
       chooseImage(index) {
         const app = this
-        const oldImageList = app.formData[index].imageList
+        const item = app.formData[index]
+        if (!item) return
+        const oldImageList = item.imageList || []
+        const remain = maxImageLength - oldImageList.length
+        if (remain <= 0) return
         uni.chooseImage({
-          count: maxImageLength - oldImageList.length,
-          sizeType: ['compressed'],
+          count: remain,
+          sizeType: ['original', 'compressed'],
           sourceType: ['album', 'camera'],
-          // tempFiles 为对象数组（含 path），与上传框架 UploadApi.image 的入参约定一致
-          success({ tempFiles }) {
-            app.formData[index].imageList = oldImageList.concat(tempFiles)
+          success(res) {
+            // 部分端 success 仅返回 tempFilePaths，兼容构造为含 path 的对象数组（与 UploadApi.image 入参一致）
+            let picked = res.tempFiles
+            if (!Array.isArray(picked) || !picked.length) {
+              picked = (res.tempFilePaths || []).map(path => ({ path }))
+            }
+            picked = picked
+              .map(f => (typeof f === 'string' ? { path: f } : f))
+              .filter(f => f && f.path)
+            app.$set(item, 'imageList', oldImageList.concat(picked))
+          },
+          fail(err) {
+            // 用户主动取消不提示
+            if (err && err.errMsg && err.errMsg.indexOf('cancel') !== -1) return
+            app.$error('选择图片失败，请重试')
           }
         })
       },
