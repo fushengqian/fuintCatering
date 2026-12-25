@@ -11,11 +11,11 @@ import com.fuint.common.enums.OrderTypeEnum;
 import com.fuint.common.enums.PayStatusEnum;
 import com.fuint.common.enums.RefundStatusEnum;
 import com.fuint.common.enums.YesOrNoEnum;
-import com.fuint.repository.mapper.MtBookItemMapper;
+import com.fuint.repository.mapper.MtBookOrderMapper;
 import com.fuint.repository.mapper.MtGoodsMapper;
 import com.fuint.repository.mapper.MtOrderMapper;
 import com.fuint.repository.mapper.MtRefundMapper;
-import com.fuint.repository.model.MtBookItem;
+import com.fuint.repository.model.MtBookOrder;
 import com.fuint.repository.model.MtOrder;
 import com.fuint.repository.model.MtRefund;
 import com.fuint.common.service.MemberService;
@@ -74,7 +74,7 @@ public class BackendHomeController extends BaseController {
      * */
     private MtRefundMapper mtRefundMapper;
 
-    private MtBookItemMapper mtBookItemMapper;
+    private MtBookOrderMapper mtBookOrderMapper;
 
     private MtOrderMapper mtOrderMapper;
 
@@ -192,15 +192,15 @@ public class BackendHomeController extends BaseController {
         }
         result.setTodoRefund(Math.toIntExact(mtRefundMapper.selectCount(refundWrapper)));
 
-        // 预约待确认 = 待确认的预约记录（mt_book_item status=A），不是预约项目数
-        LambdaQueryWrapper<MtBookItem> bookItemWrapper = Wrappers.lambdaQuery();
-        bookItemWrapper.eq(MtBookItem::getStatus, BookStatusEnum.CREATED.getKey());
+        // 预约待确认 = 待确认的预约记录（mt_book_order status=A），不是预约项目数
+        LambdaQueryWrapper<MtBookOrder> bookOrderWrapper = Wrappers.lambdaQuery();
+        bookOrderWrapper.eq(MtBookOrder::getStatus, BookStatusEnum.CREATED.getKey());
         if (storeId != null && storeId > 0) {
-            bookItemWrapper.eq(MtBookItem::getStoreId, storeId);
+            bookOrderWrapper.eq(MtBookOrder::getStoreId, storeId);
         } else if (merchantId != null && merchantId > 0) {
-            bookItemWrapper.eq(MtBookItem::getMerchantId, merchantId);
+            bookOrderWrapper.eq(MtBookOrder::getMerchantId, merchantId);
         }
-        result.setTodoBook(Math.toIntExact(mtBookItemMapper.selectCount(bookItemWrapper)));
+        result.setTodoBook(Math.toIntExact(mtBookOrderMapper.selectCount(bookOrderWrapper)));
 
         LambdaQueryWrapper<MtOrder> verifyWrapper = Wrappers.lambdaQuery();
         verifyWrapper.eq(MtOrder::getPayStatus, PayStatusEnum.SUCCESS.getKey());

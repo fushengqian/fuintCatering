@@ -349,8 +349,13 @@
          text-align: center;
    
          .item-left_icon {
+           display: flex;
+           align-items: center;
+           justify-content: center;
            margin-right: 20rpx;
            font-size: 48rpx;
+           line-height: 1;
+           .iconfont { line-height: 1; }
    
            &.wechat {
              color: #00c800;
@@ -359,6 +364,11 @@
            &.balance {
              color: $fuint-theme;
            }
+         }
+         .item-left_text {
+           display: flex;
+           align-items: center;
+           line-height: 1;
          }
        }
      }

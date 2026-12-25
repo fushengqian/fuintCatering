@@ -7,17 +7,19 @@ import java.util.stream.Collectors;
 
 /**
  * 预约订单状态枚举
+ * A待确认 → B已确认 → G已到店 → E已完成；C已取消；F已过期（超时未确认自动释放）；D已删除
  *
  * Created by FSQ
  * CopyRight https://www.fuint.cn
  */
 public enum BookStatusEnum {
-    CREATED("A", "待审核"),
-    CONFIRM("B", "审核通过"),
-    FAIL("F", "审核未通过"),
+    CREATED("A", "待确认"),
+    CONFIRM("B", "已确认"),
+    ARRIVED("G", "已到店"),
+    COMPLETE("E", "已完成"),
     CANCEL("C", "已取消"),
-    DELETE("D", "已删除"),
-    COMPLETE("E", "已完成");
+    EXPIRE("F", "已过期"),
+    DELETE("D", "已删除");
 
     private String key;
 
@@ -52,6 +54,13 @@ public enum BookStatusEnum {
             }
         }
         return null;
+    }
+
+    /**
+     * 占用库存的有效状态：待确认、已确认、已到店、已完成
+     */
+    public static List<String> getOccupiedStatusKeys() {
+        return Arrays.asList(CREATED.getKey(), CONFIRM.getKey(), ARRIVED.getKey(), COMPLETE.getKey());
     }
 
     public static List<ParamDto> getBookStatusList(String... excludedKeys) {

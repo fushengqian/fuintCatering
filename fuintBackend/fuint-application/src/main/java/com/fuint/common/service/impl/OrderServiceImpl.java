@@ -64,6 +64,8 @@ public class OrderServiceImpl extends ServiceImpl<MtOrderMapper, MtOrder> implem
 
     private MtOrderMapper mtOrderMapper;
 
+    private MtBookOrderMapper mtBookOrderMapper;
+
     private MtGoodsMapper mtGoodsMapper;
 
     private MtOrderGoodsMapper mtOrderGoodsMapper;
@@ -432,6 +434,9 @@ public class OrderServiceImpl extends ServiceImpl<MtOrderMapper, MtOrder> implem
         mtOrder.setStoreId(orderDto.getStoreId());
         mtOrder.setTableId(orderDto.getTableId());
         mtOrder.setTakenTableId(orderDto.getTableId());
+        if (orderDto.getBookOrderId() != null && orderDto.getBookOrderId() > 0) {
+            mtOrder.setBookOrderId(orderDto.getBookOrderId());
+        }
         mtOrder.setCouponId(orderDto.getCouponId());
         mtOrder.setParam(orderDto.getParam());
         mtOrder.setRemark(orderDto.getRemark());
@@ -982,6 +987,36 @@ public class OrderServiceImpl extends ServiceImpl<MtOrderMapper, MtOrder> implem
             }
         }
 
+        // 预约订单标识：会员预约经店员确认后直接点餐，订单挂到预约的桌码
+        Integer bookOrderId = param.getBookOrderId() == null ? 0 : param.getBookOrderId();
+        if (bookOrderId <= 0 && StringUtil.isNotEmpty(request.getHeader("bookOrderId"))) {
+            try {
+                bookOrderId = Integer.parseInt(request.getHeader("bookOrderId"));
+            } catch (Exception e) {
+                bookOrderId = 0;
+            }
+        }
+        MtBookOrder bookOrderInfo = null;
+        if (bookOrderId > 0) {
+            bookOrderInfo = mtBookOrderMapper.selectById(bookOrderId);
+            boolean valid = bookOrderInfo != null
+                    && (BookStatusEnum.CONFIRM.getKey().equals(bookOrderInfo.getStatus())
+                    || BookStatusEnum.ARRIVED.getKey().equals(bookOrderInfo.getStatus())
+                    || BookStatusEnum.COMPLETE.getKey().equals(bookOrderInfo.getStatus()));
+            if (valid && bookOrderInfo.getUserId() != null && bookOrderInfo.getUserId() > 0) {
+                Integer orderUserId = userInfo != null ? userInfo.getId() : (userId > 0 ? userId : null);
+                if (orderUserId != null && orderUserId > 0 && !bookOrderInfo.getUserId().equals(orderUserId)) {
+                    valid = false;
+                }
+            }
+            if (!valid) {
+                bookOrderInfo = null;
+                bookOrderId = 0;
+            } else if (bookOrderInfo.getBookId() != null && bookOrderInfo.getBookId() > 0) {
+                tableId = bookOrderInfo.getBookId();
+            }
+        }
+
         // 继续点单的订单ID
         Integer myOrderId = 0;
         if (tableId > 0 || tableId1 > 0) {
@@ -1089,6 +1124,7 @@ public class OrderServiceImpl extends ServiceImpl<MtOrderMapper, MtOrder> implem
         orderDto.setStoreId(storeId);
         orderDto.setTableId(tableId);
         orderDto.setTakenTableId(tableId);
+        orderDto.setBookOrderId(bookOrderId);
         orderDto.setType(type);
         orderDto.setGoodsId(goodsId);
         orderDto.setSkuId(skuId);
@@ -1286,6 +1322,13 @@ public class OrderServiceImpl extends ServiceImpl<MtOrderMapper, MtOrder> implem
             orderInfo = saveOrder(orderDto);
         } catch (BusinessCheckException e) {
             throw new BusinessCheckException(e.getMessage() == null ?  "生成订单失败" : e.getMessage());
+        }
+
+        // 预约单已用于点餐，置为已完成
+        if (bookOrderInfo != null && bookOrderId > 0 && !BookStatusEnum.COMPLETE.getKey().equals(bookOrderInfo.getStatus())) {
+            bookOrderInfo.setStatus(BookStatusEnum.COMPLETE.getKey());
+            bookOrderInfo.setUpdateTime(new Date());
+            mtBookOrderMapper.updateById(bookOrderInfo);
         }
 
         // 继续点单，合并订单金额等信息
@@ -2199,6 +2242,14 @@ public class OrderServiceImpl extends ServiceImpl<MtOrderMapper, MtOrder> implem
         userOrderDto.setConfirmRemark(orderInfo.getConfirmRemark());
         userOrderDto.setConfirmStatus(orderInfo.getConfirmStatus());
         userOrderDto.setPeopleNum(orderInfo.getPeopleNum());
+        if (orderInfo.getBookOrderId() != null && orderInfo.getBookOrderId() > 0) {
+            userOrderDto.setBookOrderId(orderInfo.getBookOrderId());
+            MtBookOrder bookOrder = mtBookOrderMapper.selectById(orderInfo.getBookOrderId());
+            if (bookOrder != null) {
+                userOrderDto.setBookServiceDate(bookOrder.getServiceDate());
+                userOrderDto.setBookServiceTime(bookOrder.getServiceTime());
+            }
+        }
         if (orderInfo.getConfirmTime() != null) {
             userOrderDto.setConfirmTime(DateUtil.formatDate(orderInfo.getConfirmTime(), "yyyy.MM.dd HH:mm"));
         }

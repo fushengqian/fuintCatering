@@ -23,4 +23,13 @@ public class BookListRequest extends PageParam implements Serializable {
     @Schema(description="状态")
     private String status;
 
+    @Schema(description="预约日期 yyyy-MM-dd")
+    private String serviceDate;
+
+    @Schema(description="市别：lunch午市 / dinner晚市")
+    private String period;
+
+    @Schema(description="关键字：单号/手机号/联系人/核销码")
+    private String keyword;
+
 }

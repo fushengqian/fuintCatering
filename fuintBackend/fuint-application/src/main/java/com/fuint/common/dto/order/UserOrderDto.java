@@ -141,6 +141,15 @@ public class UserOrderDto implements Serializable {
     @Schema(description="就餐人数")
     private Integer peopleNum;
 
+    @Schema(description="关联预约单ID，0表示非预约订单")
+    private Integer bookOrderId;
+
+    @Schema(description="预约日期")
+    private String bookServiceDate;
+
+    @Schema(description="预约时段")
+    private String bookServiceTime;
+
     @Schema(description="售后订单")
     private MtRefund refundInfo;
 

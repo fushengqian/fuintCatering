@@ -93,6 +93,9 @@ public class SettlementParam implements Serializable {
     @Schema(description="就餐人数")
     private Integer peopleNum;
 
+    @Schema(description="预约单ID（预约点餐时传入）")
+    private Integer bookOrderId;
+
     /**
      * 兼容逗号分隔字符串（"1,2,3"）和数组（[1,2,3]）两种格式，统一转为逗号分隔字符串
      */

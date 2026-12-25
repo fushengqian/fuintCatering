@@ -13,10 +13,15 @@
             <view class="item-top-left">
               <text class="order-type">{{ item.typeName }}</text>
               <text class="table-info" v-if="item.tableInfo">桌码：{{ item.tableInfo.code }}</text>
+              <text class="book-tag" v-if="item.bookOrderId && item.bookOrderId > 0">预约订单</text>
             </view>
             <view class="item-top-right">
               <text :class="item.status">{{ item.statusText }}</text>
             </view>
+          </view>
+          <!-- 预约信息 -->
+          <view class="book-order-info" v-if="item.bookOrderId && item.bookOrderId > 0 && (item.bookServiceDate || item.bookServiceTime)">
+            <text>预约时间：{{ item.bookServiceDate }} {{ item.bookServiceTime }}</text>
           </view>
           <!-- 商品列表 -->
           <view class="goods-list" v-if="item.goods" @click="handleTargetDetail(item.id)">
@@ -305,10 +310,24 @@
     .table-info {
        margin-left: 50rpx;
     }
+    .book-tag {
+       margin-left: 20rpx;
+       padding: 2rpx 12rpx;
+       font-size: 22rpx;
+       color: #ff9800;
+       border: 1rpx solid #ff9800;
+       border-radius: 8rpx;
+    }
 
     .state-text {
       color: $uni-text-color-active;
     }
+  }
+
+  .book-order-info {
+    padding: 0 20rpx 20rpx 20rpx;
+    font-size: 24rpx;
+    color: #ff9800;
   }
 
   // 商品列表

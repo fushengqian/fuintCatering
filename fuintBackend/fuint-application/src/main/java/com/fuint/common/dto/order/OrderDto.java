@@ -69,6 +69,9 @@ public class OrderDto implements Serializable {
     @Schema(description="占用桌码ID")
     private Integer takenTableId;
 
+    @Schema(description="关联预约单ID，0表示非预约订单")
+    private Integer bookOrderId;
+
     @Schema(description="就餐人数")
     private Integer peopleNum;
 

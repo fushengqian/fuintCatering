@@ -2,7 +2,7 @@ package com.fuint.module.merchantApi.controller;
 
 import com.fuint.common.dto.member.UserInfo;
 import com.fuint.common.dto.merchant.StaffDto;
-import com.fuint.common.service.BookItemService;
+import com.fuint.common.service.BookOrderService;
 import com.fuint.common.service.ConfirmLogService;
 import com.fuint.common.service.MemberService;
 import com.fuint.common.service.OrderService;
@@ -63,7 +63,7 @@ public class MerchantController extends BaseController {
     /**
      * 预约单服务接口
      * */
-    private BookItemService bookItemService;
+    private BookOrderService bookOrderService;
 
     /**
      * 订单服务接口
@@ -143,7 +143,7 @@ public class MerchantController extends BaseController {
         outParams.put("refundTodoCount", refundTodoCount);
 
         // 待确认预约数量（全部 status=A 的预约单，用于首页角标）
-        Long bookTodoCount = bookItemService.getBookCount(staffInfo.getMerchantId(), staffInfo.getStoreId(), beginTime, endTime);
+        Long bookTodoCount = bookOrderService.getBookCount(staffInfo.getMerchantId(), staffInfo.getStoreId(), beginTime, endTime);
         outParams.put("bookTodoCount", bookTodoCount);
 
         return getSuccessResult(outParams);

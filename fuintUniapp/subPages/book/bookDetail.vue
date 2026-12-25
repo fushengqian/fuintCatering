@@ -1,242 +1,104 @@
 <template>
-  <view v-if="!isLoading" class="container b-f p-b">
-    <view class="base">
-        <view class="title"> {{ detail.bookName }} </view>
-        <view class="item">
-          <view class="label">姓名：</view>
-          <view class="value">{{ detail.contact ? detail.contact : '' }}</view>
-        </view>
-        <view class="item">
-          <view class="label">日期：</view>
-          <view class="value">{{ detail.serviceDate }}</view>
-        </view>
-        <view class="item">
-          <view class="label">时间：</view>
-          <view class="value">{{ detail.serviceTime }}</view>
-        </view>
-        <view class="item">
-          <view class="label">门店：</view>
-          <view class="value">{{ detail.storeInfo ? detail.storeInfo.name : '-'}}</view>
-        </view>
+  <view v-if="!isLoading && detail" class="container">
+    <view class="ticket">
+      <view class="ticket-icon">✓</view>
+      <view class="ticket-title">{{ detail.status === 'A' ? '预约已提交，等待门店确认' : '预约凭证' }}</view>
+      <view class="ticket-desc">到店出示核销码，服务员核验后即可入座</view>
+      <view class="code">{{ detail.verifyCode }}</view>
+      <view class="status">{{ detail.statusName }}</view>
     </view>
-    <view class="book-qr" v-if="detail.code">
-      <view>
-         <image class="image" :src="detail.qrCode"></image>
-      </view>
-      <view class="qr-code">
-          <p class="code">预约码：{{ detail.code }}</p>
-          <p class="tips">请出示以上券码给核销人员</p>
-      </view>
+
+    <view class="card">
+      <view class="card-title">预约信息</view>
+      <view class="row"><text>预约单号</text><text class="val">{{ detail.id }}</text></view>
+      <view class="row"><text>门店</text><text class="val">{{ detail.storeInfo ? detail.storeInfo.name : '-' }}</text></view>
+      <view class="row"><text>用餐时间</text><text class="val">{{ detail.serviceDate }} {{ detail.serviceTime }}</text></view>
+      <view class="row"><text>用餐人数</text><text class="val">{{ detail.persons || '-' }} 人</text></view>
+      <view class="row"><text>联系人</text><text class="val">{{ detail.contact }} {{ maskMobile(detail.mobile) }}</text></view>
+      <view class="row" v-if="detail.tableCode"><text>分配桌码</text><text class="val">{{ detail.tableCode }}</text></view>
+      <view class="row" v-if="detail.remark"><text>特殊需求</text><text class="val">{{ detail.remark }}</text></view>
     </view>
-    <view class="book-content m-top20">
-        <view class="title">备注</view>
-        <view class="content"><jyf-parser :html="detail.remark ? detail.remark : '暂无...'"></jyf-parser></view>
+
+    <view class="footer-fixed" v-if="detail.status == 'A' || detail.status == 'B' || (detail.tableId > 0 && (detail.status == 'G' || detail.status == 'E'))">
+      <view class="btn-item" v-if="detail.status == 'A' || detail.status == 'B'" @click="onCancel(detail.id)">取消预约</view>
+      <view class="btn-item btn-item-main" v-if="detail.tableId > 0 && (detail.status == 'B' || detail.status == 'G' || detail.status == 'E')" @click="onGoOrder">立即点餐</view>
     </view>
-    
-    <!-- 底部选项卡 -->
-    <view class="footer-fixed" v-if="detail.status == 'A'">
-      <view class="footer-container">
-        <view class="foo-item-btn">
-          <view class="btn-wrapper">
-            <view class="btn-item btn-item-main" @click="onCancel(detail.id)">
-              <text>取消预约</text>
-            </view>
-          </view>
-        </view>
-      </view>
-    </view>
-    
   </view>
 </template>
 
 <script>
-  import jyfParser from '@/components/jyf-parser/jyf-parser'
   import * as BookApi from '@/api/book'
 
   export default {
     data() {
       return {
-        // 预约ID
         myBookId: 0,
-        // 加载中
         isLoading: true,
-        // 当前卡券详情
-        detail: null,
-        qrCode: '',
+        detail: null
       }
     },
 
-    /**
-     * 生命周期函数--监听页面加载
-     */
     onLoad(options) {
       this.myBookId = options.myBookId ? options.myBookId : 0;
       this.getBookDetail();
     },
 
     methods: {
-      // 获取预约详情
+      maskMobile(mobile) {
+        if (!mobile || mobile.length < 11) return mobile || ''
+        return mobile.slice(0, 3) + '****' + mobile.slice(7)
+      },
+
       getBookDetail() {
         const app = this
-        BookApi.myBookDetail(app.myBookId)
-          .then(result => {
-            app.detail = result.data ? result.data.bookInfo : null;
-          })
-          .finally(() => app.isLoading = false)
+        BookApi.myBookDetail(app.myBookId).then(result => {
+          app.detail = (result.data || {}).bookInfo || null
+          app.isLoading = false
+        }).catch(() => {
+          app.isLoading = false
+        })
       },
-      // 取消预约
-      onCancel() {
+
+      onCancel(myBookId) {
         const app = this
         uni.showModal({
-          title: '友情提示',
-          content: '确认取消预约吗？',
-          success(o) {
-            if (o.confirm) {
-              BookApi.cancel(app.myBookId)
-                .then(result => {
-                  // 显示成功信息
-                  app.$success(result.message)
-                  // 刷新当前订单数据
-                  app.getBookDetail()
-                })
-            }
+          title: "提示",
+          content: "您确定要取消该预约吗?",
+          success({ confirm }) {
+            confirm && BookApi.cancel(myBookId).then(() => {
+              app.$success("取消成功，库存已释放")
+              setTimeout(() => app.getBookDetail(), 1000)
+            }).catch(err => {
+              const message = (err && (err.errMsg || err.message || err.result && err.result.message)) || '取消失败'
+              app.$error(message)
+            })
           }
-        });
+        })
+      },
+
+      onGoOrder() {
+        uni.setStorageSync('tableId', this.detail.tableId);
+        uni.setStorageSync('bookOrderId', this.detail.id);
+        this.$navTo('pages/category/index', { tableId: this.detail.tableId });
       }
     }
   }
 </script>
 
 <style lang="scss" scoped>
-  .container {
-    min-height: 100vh;
-    padding: 20rpx;
-    background: #fff;
-    color:#666666;
+  .container { padding: 24rpx 24rpx 160rpx; background: #f4f5f3; min-height: 100vh; }
+  .ticket, .card { background: #fff; border: 1rpx solid #e3e6e1; border-radius: 14rpx; padding: 28rpx 24rpx; margin-bottom: 20rpx; }
+  .ticket { text-align: center; }
+  .ticket-icon { width: 88rpx; height: 88rpx; line-height: 88rpx; border-radius: 50%; background: #e9f2ec; color: #3d6b50; font-size: 44rpx; margin: 0 auto 18rpx; }
+  .ticket-title { font-size: 32rpx; font-weight: 600; color: #222825; }
+  .ticket-desc { font-size: 22rpx; color: #8a938c; margin: 8rpx 0 18rpx; }
+  .code { font-size: 44rpx; letter-spacing: 10rpx; font-weight: 600; background: #f8f9f7; border: 2rpx dashed #cfd4cd; border-radius: 12rpx; padding: 20rpx; color: #222825; }
+  .status { margin-top: 14rpx; font-size: 24rpx; color: #3c5a4b; }
+  .card-title { font-size: 28rpx; font-weight: 600; color: #222825; margin-bottom: 14rpx; }
+  .row { display: flex; justify-content: space-between; font-size: 24rpx; color: #8a938c; padding: 10rpx 0; border-bottom: 1rpx solid #f4f5f3;
+    .val { color: #222825; text-align: right; max-width: 70%; }
   }
-  .base {
-        border: dashed 5rpx #cccccc;
-        padding: 30rpx;
-        border-radius: 10rpx;
-        margin: 20rpx;
-        display: block;
-        height: auto;
-        min-height: 220rpx;
-        .title {
-            font-size: 36rpx;
-            font-weight: bold;
-            margin-bottom: 30rpx;
-        }
-        .book-main {
-            .image {
-                width: 200rpx;
-                height: 158rpx;
-                border-radius: 8rpx;
-                border: #cccccc solid 1rpx;
-            }
-            width: 100%;
-        }
-        .item {
-             margin-bottom: 20rpx;
-             font-size: 30rpx;
-             color: #666666;
-             clear: both;
-             .label {
-                 float: left;
-                 font-weight: bold;
-             }
-             .value {
-                 font-weight: normal;
-             }
-        }
-  }
-  .book-qr {
-      border: dashed 5rpx #cccccc;
-      border-radius: 10rpx;
-      margin: 20rpx;
-      text-align: center;
-      padding-top: 30rpx;
-      padding-bottom: 30rpx;
-      .image {
-          width: 360rpx;
-          height: 360rpx;
-          margin: 0 auto;
-      }
-      .qr-code{
-          .code{
-              font-weight: bold;
-              font-size: 30rpx;
-              line-height: 50rpx;
-          }
-          .tips{
-              font-size: 25rpx;
-              color:#C0C4CC;
-          }
-      }
-  }
-  .book-content {
-    padding: 30rpx;
-    border: dashed 5rpx #cccccc;
-    border-radius: 5rpx;
-    margin: 20rpx;
-    min-height: 400rpx;
-    .title {
-        margin-bottom: 15rpx;
-        font-weight: bold;
-    }
-    .content {
-        color: #666666;
-        font-size: 24rpx;
-    }
-  }
-  
-  /* 底部操作栏 */
-  .footer-fixed {
-    position: fixed;
-    bottom: var(--window-bottom);
-    left: 0;
-    right: 0;
-    display: flex;
-    height: 180rpx;
-    z-index: 11;
-    box-shadow: 0 -4rpx 40rpx 0 rgba(144, 52, 52, 0.1);
-    background: #fff;
-  }
-  
-  .footer-container {
-    width: 100%;
-    display: flex;
-    margin-bottom: 40rpx;
-  }
-  
-  // 操作按钮
-  .foo-item-btn {
-    flex: 1;
-    .btn-wrapper {
-      height: 100%;
-      display: flex;
-      align-items: center;
-    }
-  
-    .btn-item {
-      flex: 1;
-      font-size: 28rpx;
-      height: 80rpx;
-      line-height: 80rpx;
-      margin-right: 16rpx;
-      margin-left: 16rpx;
-      text-align: center;
-      color: #fff;
-      border-radius: 40rpx;
-    }
-    // 立即领取按钮
-    .btn-item-main {
-      background: linear-gradient(to right, #f9211c, #ff6335);
-      &.state {
-        border: none;
-          color: #cccccc;
-          background: #F5F5F5;
-      }
-    }
- }
+  .footer-fixed { position: fixed; bottom: var(--window-bottom); left: 0; right: 0; display: flex; gap: 16rpx; padding: 20rpx 24rpx; background: #fff; border-top: 1rpx solid #e3e6e1; z-index: 11; }
+  .btn-item { flex: 1; height: 80rpx; line-height: 80rpx; text-align: center; border-radius: 40rpx; font-size: 26rpx; color: #3c5a4b; border: 1rpx solid #3c5a4b; }
+  .btn-item-main { background: #3c5a4b; color: #fff; }
 </style>

@@ -151,6 +151,13 @@
           <text>{{order.payTime ? order.payTime : '--'}}</text>
         </view>
       </view>
+      <view class="info-item" v-if="order.bookOrderId && order.bookOrderId > 0">
+        <view class="item-lable">预约订单</view>
+        <view class="item-content">
+          <text class="book-tag">预约订单</text>
+          <text v-if="order.bookServiceDate || order.bookServiceTime"> {{order.bookServiceDate}} {{order.bookServiceTime}}</text>
+        </view>
+      </view>
       <view class="info-item">
         <view class="item-lable">备注信息</view>
         <view class="item-content">
@@ -1092,6 +1099,13 @@
 
   // 订单信息
   .order-info {
+    .book-tag {
+      padding: 2rpx 12rpx;
+      font-size: 22rpx;
+      color: #ff9800;
+      border: 1rpx solid #ff9800;
+      border-radius: 8rpx;
+    }
     .info-item {
       display: flex;
       margin-bottom: 24rpx;

@@ -1,229 +1,179 @@
 <template>
-  <view v-if="!isLoading" class="container">
-
-    <!-- 预约时间 -->
-    <view class="row-service b-f m-top20">
-      <view class="row-title">预约时间</view>
-      <view class="service-switch dis-flex">
-        <view class="switch-item active">{{ bookData.date }} {{ bookData.week }} {{ bookData.time }}
-        </view>
-      </view>
-    </view>
-    
-    <!-- 称呼 -->
-    <view class="row-input b-f m-top20 dis-flex">
-      <view class="row-title">联系人名：</view>
-      <view class="mo ney col-m">
-          <input class="weui-input value" type="text" v-model="form.contact" placeholder="请输入联系人姓名"/>
-      </view>
-    </view>
-    
-    <!-- 电话 -->
-    <view class="row-input b-f m-top20 dis-flex">
-      <view class="row-title">联系电话：</view>
-      <view class="money col-m">
-          <input class="weui-input value" type="text" v-model="form.mobile" placeholder="请输入联系人电话"/>
+  <view class="container" v-if="!isLoading">
+    <!-- 预约信息确认 -->
+    <view class="card" v-if="!lastOrder">
+      <view class="card-title">预约信息确认</view>
+      <view class="summary">
+        <view class="summary-row"><text>门店</text><text class="val">{{ storeName }}</text></view>
+        <view class="summary-row"><text>时间</text><text class="val">{{ bookData.date }} {{ bookData.time }}</text></view>
+        <view class="summary-row"><text>人数</text><text class="val">{{ bookData.persons }} 人</text></view>
       </view>
     </view>
 
-    <!-- 备注信息 -->
-    <view class="row-textarea b-f m-top20">
-      <view class="row-title">备注信息：</view>
-      <view class="content">
-        <textarea class="textarea" v-model="form.remark" maxlength="2000" placeholder="请填写备注信息"
-          placeholderStyle="color:#ccc"></textarea>
+    <!-- 联系人表单 -->
+    <view class="card" v-if="!lastOrder">
+      <view class="card-title"><text>联系人</text><text class="card-extra">用于到店核验</text></view>
+      <view class="field">
+        <text class="label">称呼 *</text>
+        <input class="input" v-model="form.contact" placeholder="如：陈先生" />
+      </view>
+      <view class="field">
+        <text class="label">手机号 *</text>
+        <input class="input" type="number" maxlength="11" v-model="form.mobile" placeholder="11 位手机号" />
+      </view>
+      <view class="field">
+        <text class="label">特殊需求（选填）</text>
+        <textarea class="textarea" v-model="form.remark" maxlength="200" placeholder="儿童椅、忌口、生日布置等" />
+      </view>
+      <view class="tip">取消政策：距开餐 {{ rules.cancelBeforeH || 2 }} 小时前可免费自助取消；未按时到店且未取消视为爽约。</view>
+      <view class="err" v-if="errMsg">{{ errMsg }}</view>
+    </view>
+
+    <!-- 预约凭证 -->
+    <view class="card ticket" v-if="lastOrder">
+      <view class="ticket-icon">✓</view>
+      <view class="ticket-title">{{ lastOrder.status === 'A' ? '预约已提交，等待门店确认' : '预约成功' }}</view>
+      <view class="ticket-desc">到店出示核销码，服务员核验后即可入座</view>
+      <view class="code">{{ lastOrder.verifyCode }}</view>
+      <view class="summary">
+        <view class="summary-row"><text>预约单号</text><text class="val">{{ lastOrder.id }}</text></view>
+        <view class="summary-row"><text>门店</text><text class="val">{{ storeName }}</text></view>
+        <view class="summary-row"><text>用餐时间</text><text class="val">{{ lastOrder.serviceDate }} {{ lastOrder.serviceTime }}</text></view>
+        <view class="summary-row"><text>人数</text><text class="val">{{ lastOrder.persons }} 人</text></view>
+        <view class="summary-row"><text>联系人</text><text class="val">{{ lastOrder.contact }} {{ maskMobile(lastOrder.mobile) }}</text></view>
+        <view class="summary-row"><text>当前状态</text><text class="val">{{ lastOrder.statusName || '待确认' }}</text></view>
+      </view>
+      <view class="ticket-actions">
+        <view class="btn-item" @click="onMyBook">查看我的预约</view>
+        <view class="btn-item btn-item-main" @click="onAgain">再约一单</view>
       </view>
     </view>
 
-    <!-- 底部操作按钮 -->
-    <view class="footer-fixed">
-      <view class="btn-wrapper">
-        <view class="btn-item btn-item-main" :class="{ disabled }" @click="handleSubmit()">确认提交</view>
-      </view>
+    <view class="footer-fixed" v-if="!lastOrder">
+      <view class="btn-item" @click="onBack">上一步</view>
+      <view class="btn-item btn-item-main" :class="{ disabled }" @click="handleSubmit">提交预约</view>
     </view>
-
   </view>
 </template>
 
 <script>
   import * as BookApi from '@/api/book'
+
   export default {
     data() {
       return {
-        // 正在加载
         isLoading: true,
-        // 预约项目id
-        bookId: null,
-        // 预约详情
-        bookInfo: {},
-        // 按钮禁用
         disabled: false,
-        // 表单数据
+        bookData: null,
+        storeName: '',
+        rules: {},
+        errMsg: '',
+        requestId: '',
         form: { contact: '', mobile: '', remark: '' },
-        bookData: null
+        lastOrder: null
       }
     },
 
-    /**
-     * 生命周期函数--监听页面加载
-     */
-    onLoad({ bookId }) {
-      this.bookId = bookId
-      // 获取预约项目详情
-      this.getBookDetail()
-    },
-    onShow() {
-       this.bookData = uni.getStorageSync('bookData');
+    onLoad(options) {
+      this.bookData = {
+        storeId: Number(options.storeId || 0),
+        date: options.date || '',
+        time: options.time || '',
+        persons: Number(options.persons || 2)
+      }
+      this.requestId = 'req_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8)
+      this.getStoreInfo()
     },
 
     methods: {
-
-      // 获取预约详情
-      getBookDetail() {
+      getStoreInfo() {
         const app = this
-        app.isLoading = true
-        BookApi.detail(app.bookId)
-          .then(result => {
-            app.bookInfo = result.bookInfo;
-            app.isLoading = false;
-          })
+        BookApi.storeList({ load: false }).then(result => {
+          const list = (result.data || {}).storeList || []
+          const store = list.find(s => s.id === app.bookData.storeId)
+          app.storeName = store ? store.name : ''
+          app.rules = (store && store.rules) || {}
+          app.isLoading = false
+        }).catch(() => {
+          app.isLoading = false
+        })
       },
 
-      // 提交预约信息
+      maskMobile(mobile) {
+        if (!mobile || mobile.length < 11) return mobile || ''
+        return mobile.slice(0, 3) + '****' + mobile.slice(7)
+      },
+
+      onBack() {
+        uni.navigateBack()
+      },
+
       handleSubmit() {
-        const app = this;
-        if (app.form.mobile.length < 6 || app.form.contact.length < 1) {
-            app.$toast("请先提交联系人和联系电话！");
-            return false;
+        const app = this
+        app.errMsg = ''
+        const contact = (app.form.contact || '').trim()
+        const mobile = (app.form.mobile || '').trim()
+        if (!contact) {
+          app.errMsg = '请填写联系人称呼'
+          return false
         }
-        if (app.disabled === true) return false;
-        const param = { bookId: app.bookData.bookId,
-                        remark: app.form.remark,
-                        mobile: app.form.mobile,
-                        contact: app.form.contact,
-                        date: app.bookData.date,
-                        time: app.bookData.time };
-        BookApi.submit(param)
-           .then(result => {
-                if (result.code == '200') {
-                    app.$toast('提交预约成功，请等待确认！')
-                    setTimeout(() => {
-                      app.disabled = false;
-                      uni.navigateBack();
-                    }, 3000)
-                } else {
-                    if (result.message) {
-                        app.$error(result.message);
-                    } else {
-                        app.$error('预约提交失败');
-                    }
-                    app.disabled = false;
-                    return false;
-                }
-            }).catch(err => app.disabled = false)
+        if (!/^1[3-9]\d{9}$/.test(mobile)) {
+          app.errMsg = '请输入有效的 11 位手机号'
+          return false
+        }
+        if (app.disabled) return false
+        app.disabled = true
+        const param = {
+          storeId: app.bookData.storeId,
+          date: app.bookData.date,
+          time: app.bookData.time,
+          persons: app.bookData.persons,
+          contact: contact,
+          mobile: mobile,
+          remark: (app.form.remark || '').trim(),
+          requestId: app.requestId
+        }
+        BookApi.submit(param).then(result => {
+          app.lastOrder = result.data
+          app.disabled = false
+          uni.setStorageSync('bookOrderId', result.data.id)
+        }).catch(err => {
+          app.disabled = false
+          const message = (err && (err.errMsg || err.message || err.result && err.result.message)) || '预约提交失败'
+          app.errMsg = message
+        })
+      },
+
+      onMyBook() {
+        this.$navTo('subPages/book/my')
+      },
+
+      onAgain() {
+        this.$navTo('subPages/book/index')
       }
     }
   }
 </script>
 
 <style lang="scss" scoped>
-  .container {
-    padding: 20rpx 20rpx 100rpx 20rpx;
-  }
-
-  .row-title {
-    color: #333;
-    font-weight: bold;
-    line-height: 60rpx;
-  }
-
-  /* 服务类型 */
-  .row-service {
-    padding: 24rpx 20rpx;
-    border-radius: 20rpx;
-  }
-
-  .service-switch {
-    .switch-item {
-      padding: 6rpx 30rpx;
-      margin-right: 25rpx;
-      border-radius: 10rpx;
-      color: #f9211c;
-      border: 1px solid #f9211c;
-    }
-  }
-
-  /* 备注信息 */
-  .row-textarea {
-    margin: 20rpx auto;
-    border-radius: 20rpx;
-    border: solid 1rpx #f5f5f5;
-    height: 100%;
-    display: block;
-    padding: 10rpx 10rpx 80rpx 10rpx;
-    .textarea {
-      min-height: 260rpx;
-      width: 100%;
-      padding: 12rpx;
-      border: 1rpx solid #ccc;
-      border-radius: 12rpx;
-      box-sizing: border-box;
-      font-size: 26rpx;
-      margin: 0 auto;
-    }
-  }
-
-  /* 表单项 */
-  .row-input {
-    padding: 24rpx 20rpx;
-    border-radius: 20rpx;
-    border: solid 1rpx #f5f5f5;
-    .row-title {
-      margin-bottom: 0;
-      margin-right: 20rpx;
-    }
-    .value {
-        color: #333;
-        padding-top: 10rpx;
-    }
-  }
-
-  // 底部操作栏
-  .footer-fixed {
-    position: fixed;
-    bottom: var(--window-bottom);
-    left: 0;
-    right: 0;
-    height: 180rpx;
-    padding-bottom: 30rpx;
-    z-index: 11;
-    box-shadow: 0 -4rpx 40rpx 0 rgba(144, 52, 52, 0.1);
-    background: #fff;
-
-    .btn-wrapper {
-      height: 100%;
-      display: flex;
-      align-items: center;
-      padding: 0 20rpx;
-    }
-
-    .btn-item {
-      flex: 1;
-      font-size: 28rpx;
-      height: 80rpx;
-      line-height: 80rpx;
-      text-align: center;
-      color: #fff;
-      border-radius: 40rpx;
-    }
-
-    .btn-item-main {
-      background: linear-gradient(to right, #f9211c, #ff6335);
-      // 禁用按钮
-      &.disabled {
-        background: #ff9779;
-      }
-    }
-
-  }
+  .container { padding: 24rpx 24rpx 220rpx; background: #f4f5f3; min-height: 100vh; }
+  .card { background: #fff; border: 1rpx solid #e3e6e1; border-radius: 14rpx; padding: 24rpx; margin-bottom: 20rpx; }
+  .card-title { display: flex; justify-content: space-between; font-size: 28rpx; font-weight: 600; color: #222825; margin-bottom: 18rpx; }
+  .card-extra { font-size: 22rpx; font-weight: normal; color: #8a938c; }
+  .summary-row { display: flex; justify-content: space-between; font-size: 26rpx; color: #5d6660; padding: 8rpx 0; .val { color: #222825; font-weight: 500; } }
+  .field { margin-bottom: 20rpx; }
+  .label { display: block; font-size: 22rpx; color: #5d6660; margin-bottom: 10rpx; }
+  .input { width: 100%; border: 1rpx solid #cfd4cd; border-radius: 10rpx; padding: 16rpx 20rpx; font-size: 26rpx; background: #fff; }
+  .textarea { width: 100%; height: 140rpx; border: 1rpx solid #cfd4cd; border-radius: 10rpx; padding: 16rpx 20rpx; font-size: 26rpx; background: #fff; }
+  .tip { font-size: 22rpx; color: #8a938c; line-height: 1.6; margin-top: 12rpx; }
+  .err { font-size: 24rpx; color: #8a4a45; margin-top: 12rpx; }
+  .ticket { text-align: center; }
+  .ticket-icon { width: 88rpx; height: 88rpx; line-height: 88rpx; border-radius: 50%; background: #e9f2ec; color: #3d6b50; font-size: 44rpx; margin: 10rpx auto 18rpx; }
+  .ticket-title { font-size: 32rpx; font-weight: 600; color: #222825; }
+  .ticket-desc { font-size: 24rpx; color: #8a938c; margin: 8rpx 0 16rpx; }
+  .code { font-size: 40rpx; letter-spacing: 8rpx; font-weight: 600; background: #f8f9f7; border: 2rpx dashed #cfd4cd; border-radius: 12rpx; padding: 20rpx; margin: 16rpx 0 24rpx; color: #222825; }
+  .ticket-actions { display: flex; gap: 16rpx; margin-top: 28rpx; }
+  .btn-item { flex: 1; height: 80rpx; line-height: 80rpx; text-align: center; border-radius: 40rpx; font-size: 26rpx; color: #3c5a4b; border: 1rpx solid #3c5a4b; }
+  .btn-item-main { background: #3c5a4b; color: #fff; &.disabled { background: #cfd4cd; border-color: #cfd4cd; } }
+  .footer-fixed { position: fixed; bottom: var(--window-bottom); left: 0; right: 0; display: flex; gap: 16rpx; padding: 20rpx 24rpx calc(40rpx + env(safe-area-inset-bottom)); background: #fff; border-top: 1rpx solid #e3e6e1; z-index: 11; }
 </style>

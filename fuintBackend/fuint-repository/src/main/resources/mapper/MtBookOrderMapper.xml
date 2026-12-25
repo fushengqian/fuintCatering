@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.fuint.repository.mapper.MtBookOrderMapper">
+    <select id="getBookList" resultType="java.lang.String">
+        SELECT SERVICE_TIME FROM mt_book_order t
+        WHERE t.STORE_ID = #{storeId} AND t.STATUS IN ('A','B','G','E')
+        <if test="date != null and date != ''">
+            AND t.SERVICE_DATE = #{date}
+        </if>
+        <if test="time != null and time != ''">
+            AND t.SERVICE_TIME = #{time}
+        </if>
+    </select>
+    <select id="getBookOrderByUserId" resultType="com.fuint.repository.model.MtBookOrder">
+        SELECT t.* FROM mt_book_order t
+        WHERE t.BOOK_ID = #{bookId} AND t.USER_ID = #{userId} AND t.STATUS IN ('A','B','G','E')
+        <if test="date != null and date != ''">
+            AND t.SERVICE_DATE = #{date}
+        </if>
+        <if test="time != null and time != ''">
+            AND t.SERVICE_TIME = #{time}
+        </if>
+        LIMIT 1
+    </select>
+</mapper>

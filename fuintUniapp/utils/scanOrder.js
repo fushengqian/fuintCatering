@@ -127,6 +127,7 @@ function handleScanResult(app, result) {
   }
   if (tableId > 0) {
     uni.setStorageSync('tableId', tableId)
+    uni.removeStorageSync('bookOrderId')
     app.$navTo('pages/category/index', { tableId })
   } else {
     uni.showToast({ title: '无效的桌码二维码', icon: 'none' })

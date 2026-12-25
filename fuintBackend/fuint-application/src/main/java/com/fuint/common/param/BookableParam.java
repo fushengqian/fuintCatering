@@ -13,16 +13,22 @@ import java.io.Serializable;
 @Data
 public class BookableParam implements Serializable {
 
-    @Schema(description="预约ID")
+    @Schema(description="预约ID（保留兼容）")
     private Integer bookId;
+
+    @Schema(description="门店ID")
+    private Integer storeId;
 
     @Schema(description="用户ID")
     private Integer userId;
 
-    @Schema(description="预约日期")
+    @Schema(description="预约日期 yyyy-MM-dd")
     private String date;
 
-    @Schema(description="预约时间")
+    @Schema(description="预约时段 HH:mm-HH:mm")
     private String time;
+
+    @Schema(description="用餐人数")
+    private Integer persons = 1;
 
 }

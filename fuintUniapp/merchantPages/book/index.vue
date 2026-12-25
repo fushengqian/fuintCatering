@@ -21,18 +21,21 @@
         <block>
           <view class="flex-box">
             <view class="book-item-title">
-              <text>{{ item.bookName }}</text>
+              <text>预约单 {{ item.id }}</text>
+              <text class="area-name" v-if="item.storeInfo">（{{ item.storeInfo.name }}）</text>
             </view>
             <view class="book-content">
-                <view class="item">姓名：{{ item.contact }}</view>
-                <view class="item">时间：{{ item.serviceDate }} {{ item.serviceTime }}</view>
+                <view class="item">用餐时间：{{ item.serviceDate }} {{ item.serviceTime }}</view>
+                <view class="item">人数：{{ item.persons || '-' }} 人 · 核销码：{{ item.verifyCode }}</view>
+                <view class="item">联系人：{{ item.contact }} {{ item.mobile }}</view>
                 <view class="item">状态：{{ item.statusName }}</view>
             </view>
             <view class="book-item-footer m-top10">
               <text class="book-views f-24 col-8">{{ item.createTime | timeFormat('yyyy-mm-dd hh:MM') }}</text>
               <view class="btn btn-operate" v-if="item.status == 'A'" @click="onConfirm(item.id, 'B')">确认</view>
-              <view class="btn btn-operate" v-if="item.status == 'A'" @click="onCancel(item.id)">取消</view>
-              <view class="btn btn-operate" v-if="item.status == 'B'" @click="onConfirm(item.id, 'E')">完成</view>
+              <view class="btn btn-operate" v-if="item.status == 'B'" @click="onConfirm(item.id, 'G')">到店核销</view>
+              <view class="btn btn-operate" v-if="item.status == 'G'" @click="onConfirm(item.id, 'E')">完成</view>
+              <view class="btn btn-operate" v-if="item.status == 'A' || item.status == 'B'" @click="onCancel(item.id)">取消</view>
               <view class="btn btn-view" @click="onView(item.id)">详情</view>
             </view>
           </view>
@@ -156,12 +159,13 @@
           })
       },
       
-      // 确认预约
+      // 确认预约 / 到店核销 / 完成
       onConfirm(bookId, action) {
          const app = this;
+         const labels = { B: '确认', G: '核销到店', E: '完成' };
          uni.showModal({
            title: "提示",
-           content: "您确认操作该预约状态吗?",
+           content: "确认对该预约执行「" + (labels[action] || '操作') + "」吗?",
            success({ confirm }) {
              confirm && app.doConfirm(bookId, action)
            }
@@ -253,6 +257,11 @@
       color: #333;
       font-weight: bold;
       line-height: 40rpx;
+      .area-name {
+          font-size: 26rpx;
+          color: #888;
+          font-weight: normal;
+      }
     }
     .book-content {
         margin: 30rpx 0rpx 30rpx 0rpx;

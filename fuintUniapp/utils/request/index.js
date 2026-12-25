@@ -76,6 +76,7 @@ $http.requestStart = options => {
   options.header['storeId'] = uni.getStorageSync("storeId") ? uni.getStorageSync("storeId") : 0;
   options.header['orderId'] = uni.getStorageSync("orderId") ? uni.getStorageSync("orderId") : 0;
   options.header['tableId'] = uni.getStorageSync("tableId") ? uni.getStorageSync("tableId") : 0;
+  options.header['bookOrderId'] = uni.getStorageSync("bookOrderId") ? uni.getStorageSync("bookOrderId") : 0;
   options.header['latitude'] = uni.getStorageSync("latitude") ? uni.getStorageSync("latitude") : '';
   options.header['longitude'] = uni.getStorageSync("longitude") ? uni.getStorageSync("longitude") : '';
   options.header['isWechat'] = isWechat() ? 'Y' : 'N';

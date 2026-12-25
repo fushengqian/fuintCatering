@@ -2,39 +2,27 @@ import request from '@/utils/request'
 
 // api地址
 const api = {
-  list: 'clientApi/book/list',
-  detail: 'clientApi/book/detail',
-  cate: 'clientApi/book/cateList',
+  storeList: 'clientApi/book/storeList',
+  slots: 'clientApi/book/slots',
   submit: 'clientApi/book/submit',
-  bookable: 'clientApi/book/bookable',
   myBookList: 'clientApi/book/myBook',
   myBookDetail: 'clientApi/book/myBookDetail',
   cancel: 'clientApi/book/cancel',
 }
 
-// 预约项目列表
-export const list = (param) => {
-  return request.post(api.list, param)
+// 可预约门店列表
+export const storeList = (param) => {
+  return request.get(api.storeList, param)
 }
 
-// 预约详情
-export const detail = (bookId) => {
-  return request.post(api.detail, { bookId })
-}
-
-// 预约分类列表
-export const cateList = (param) => {
-  return request.get(api.cate, param)
+// 门店某日可预约时段
+export const slots = (data) => {
+  return request.post(api.slots, data)
 }
 
 // 提交预约
 export const submit = (data) => {
   return request.post(api.submit, data)
-}
-
-// 是否可预约
-export const bookable = (data) => {
-  return request.post(api.bookable, data)
 }
 
 // 我的预约列表

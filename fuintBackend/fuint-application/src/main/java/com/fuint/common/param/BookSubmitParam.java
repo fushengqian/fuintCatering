@@ -13,8 +13,11 @@ import java.io.Serializable;
 @Data
 public class BookSubmitParam implements Serializable {
 
-    @Schema(description="预约ID")
+    @Schema(description="预约ID（保留兼容）")
     private String bookId;
+
+    @Schema(description="门店ID")
+    private Integer storeId;
 
     @Schema(description="订单商品ID")
     private String orderGoodsId;
@@ -31,10 +34,16 @@ public class BookSubmitParam implements Serializable {
     @Schema(description="联系人")
     private String contact;
 
-    @Schema(description="预约日期")
+    @Schema(description="预约日期 yyyy-MM-dd")
     private String date;
 
-    @Schema(description="预约时间")
+    @Schema(description="预约时间 HH:mm-HH:mm")
     private String time;
+
+    @Schema(description="用餐人数")
+    private Integer persons = 1;
+
+    @Schema(description="提交幂等键")
+    private String requestId;
 
 }

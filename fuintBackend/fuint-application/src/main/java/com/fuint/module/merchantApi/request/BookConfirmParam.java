@@ -19,4 +19,10 @@ public class BookConfirmParam implements Serializable {
     @Schema(description="状态")
     private String status;
 
+    @Schema(description="到店核销时分配的桌码ID")
+    private Integer tableId;
+
+    @Schema(description="备注")
+    private String remark;
+
 }

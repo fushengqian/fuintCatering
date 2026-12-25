@@ -1,14 +1,13 @@
 <template>
   <mescroll-body class="container" ref="mescrollRef" :sticky="true" @init="mescrollInit" :down="{ use: false }" :up="upOption" @up="upCallback" :style="themeVars">
 
-    <!-- 分类列表tab -->
+    <!-- 状态tab -->
     <view class="tabs-wrapper">
       <scroll-view class="scroll-view" scroll-x>
         <view class="tab-item" :class="{ active: curId == '' }" @click="onSwitchTab('')">
           <view class="value"><text>全部</text></view>
         </view>
-        <!-- tab列表 -->
-        <view class="tab-item" :class="{ active: curId ==  item.key }" @click="onSwitchTab(item.key)"
+        <view class="tab-item" :class="{ active: curId == item.key }" @click="onSwitchTab(item.key)"
           v-for="(item, index) in statusList" :key="index">
           <view class="value"><text>{{ item.name }}</text></view>
         </view>
@@ -17,23 +16,27 @@
 
     <!-- 预约列表 -->
     <view class="book-list">
+      <view class="no-book" v-if="!loading && list.content.length === 0">暂无预约记录</view>
       <view class="book-item" v-for="(item, index) in list.content" :key="index">
-        <block>
-          <view class="flex-box">
-            <view class="book-item-title">
-              <text>{{ item.bookName }}</text>
-            </view>
-            <view class="book-content">
-                <view class="contacts">姓名：{{ item.contact }}</view>
-                <view class="time">时间：{{ item.serviceDate }} {{ item.serviceTime }}</view>
-            </view>
-            <view class="book-item-footer m-top10">
-              <text class="book-views f-24 col-8">{{ item.createTime | timeFormat('yyyy-mm-dd hh:MM') }}</text>
-              <view class="btn btn-operate" v-if="item.status == 'A'" @click="onCancel(item.id)">取消</view>
-              <view class="btn btn-view" @click="onView(item.id)">详情</view>
-            </view>
+        <view class="book-head">
+          <text class="store-name">{{ item.storeInfo ? item.storeInfo.name : '预约单号 ' + item.id }}</text>
+          <text class="pill" :class="'status-' + item.status">{{ item.statusName || '' }}</text>
+        </view>
+        <view class="book-content">
+          <view class="row"><text>用餐时间</text><text class="val">{{ item.serviceDate }} {{ item.serviceTime }}</text></view>
+          <view class="row"><text>用餐人数</text><text class="val">{{ item.persons || '-' }} 人</text></view>
+          <view class="row"><text>联系人</text><text class="val">{{ item.contact }} {{ maskMobile(item.mobile) }}</text></view>
+          <view class="row" v-if="item.tableCode"><text>桌码</text><text class="val">{{ item.tableCode }}</text></view>
+          <view class="row" v-if="item.remark"><text>备注</text><text class="val">{{ item.remark }}</text></view>
+        </view>
+        <view class="book-foot">
+          <view class="code">核销码 {{ item.verifyCode }}</view>
+          <view class="ops">
+            <view class="btn btn-order" v-if="item.tableId > 0 && (item.status == 'B' || item.status == 'G' || item.status == 'E')" @click="onGoOrder(item)">立即点餐</view>
+            <view class="btn btn-operate" v-if="item.status == 'A' || item.status == 'B'" @click="onCancel(item.id)">取消</view>
+            <view class="btn btn-view" @click="onView(item.id)">凭证</view>
           </view>
-        </block>
+        </view>
       </view>
     </view>
   </mescroll-body>
@@ -54,206 +57,131 @@
     mixins: [MescrollMixin],
     data() {
       return {
-        // 状态列表
         statusList: [],
-        // 预约列表
         list: getEmptyPaginateObj(),
-        // 当前选中的分类id (0则代表首页)
         curId: '',
-        // 上拉加载配置
+        loading: true,
         upOption: {
-          // 首次自动执行
           auto: true,
-          // 每页数据的数量; 默认10
           page: { size: pageSize },
-          // 数量要大于3条才显示无更多数据
           noMoreSize: 3,
         }
       }
     },
 
-    /**
-     * 生命周期函数--监听页面加载
-     */
     onLoad(options) {
-      const app = this;
       if (options.status) {
-          app.curId = options.status;
+        this.curId = options.status;
       }
     },
 
     methods: {
+      maskMobile(mobile) {
+        if (!mobile || mobile.length < 11) return mobile || ''
+        return mobile.slice(0, 3) + '****' + mobile.slice(7)
+      },
 
-      /**
-       * 上拉加载的回调 (页面初始化时也会执行一次)
-       * 其中page.num:当前页 从1开始, page.size:每页数据条数,默认10
-       * @param {Object} page
-       */
       upCallback(page) {
         const app = this;
-        // 设置列表数据
         app.getMyBookList(page.num)
           .then(list => {
             const curPageLen = list.content.length;
-            const totalSize = list.content.totalElements;
+            const totalSize = list.totalRow;
             app.mescroll.endBySize(curPageLen, totalSize);
           })
           .catch(() => app.mescroll.endErr());
       },
 
-      /**
-       * 获取预约列表
-       * @param {Number} pageNo 页码
-       */
       getMyBookList(pageNo = 1) {
         const app = this;
         return new Promise((resolve, reject) => {
           BookApi.myBookList({ status: app.curId, page: pageNo }, { load: false })
             .then(result => {
-              // 合并新数据
               const newList = result.data;
               app.list.content = getMoreListData(newList, app.list, pageNo);
-              app.statusList = result.data.statusList;
+              app.statusList = newList.statusList || [];
+              app.loading = false;
               resolve(newList);
             })
             .catch(result => reject());
         })
       },
 
-      // 切换选择的分类
       onSwitchTab(status) {
-        const app = this;
-        // 切换当前的状态
-        app.curId = status;
-        // 刷新列表数据
-        app.list = getEmptyPaginateObj();
-        app.mescroll.resetUpScroll();
+        this.curId = status;
+        this.list = getEmptyPaginateObj();
+        this.mescroll.resetUpScroll();
       },
-      
-      // 取消预约
+
       onCancel(myBookId) {
-         const app = this;
-         uni.showModal({
-           title: "提示",
-           content: "您确定要取消该预约吗?",
-           success({ confirm }) {
-             confirm && app.doCancel(myBookId)
-           }
-         });
+        const app = this;
+        uni.showModal({
+          title: "提示",
+          content: "您确定要取消该预约吗?",
+          success({ confirm }) {
+            confirm && app.doCancel(myBookId)
+          }
+        });
       },
-      
-      // 确认取消预约
+
       doCancel(myBookId) {
         const app = this;
         BookApi.cancel(myBookId)
-          .then(result => {
-            app.$success("取消成功！")
+          .then(() => {
+            app.$success("取消成功，库存已释放")
             setTimeout(() => {
-                app.getMyBookList(1);
-            }, 1500)
+              app.list = getEmptyPaginateObj();
+              app.mescroll.resetUpScroll();
+            }, 1000)
+          })
+          .catch(err => {
+            const message = (err && (err.errMsg || err.message || err.result && err.result.message)) || '取消失败'
+            app.$error(message)
           })
       },
 
-      // 跳转详情页
+      onGoOrder(item) {
+        uni.setStorageSync('tableId', item.tableId);
+        uni.setStorageSync('bookOrderId', item.id);
+        this.$navTo('pages/category/index', { tableId: item.tableId });
+      },
+
       onView(myBookId) {
         this.$navTo('subPages/book/bookDetail', { myBookId });
       }
     }
-
   }
 </script>
 
 <style lang="scss" scoped>
-  /* 顶部选项卡 */
-  .container {
-    min-height: 100vh;
-    background: #333;
-  }
-
+  .container { background: #f4f5f3; min-height: 100vh; }
   .tabs-wrapper {
-    position: sticky;
-    display: flex;
-    width: 100%;
-    height: 88rpx;
-    color: #333;
-    font-size: 28rpx;
-    background: #fff;
-    border-bottom: 1rpx solid #e4e4e4;
-    z-index: 100;
-    overflow: hidden;
-    white-space: nowrap;
+    position: sticky; top: 1rpx; display: flex; width: 100%; height: 88rpx;
+    color: #333; font-size: 28rpx; background: #fff; border-bottom: 1rpx solid #e4e4e4; z-index: 100;
   }
-
-  .tab-item {
-    display: inline-block;
-    padding: 0 15rpx;
-    text-align: center;
-    height: 87rpx;
-    line-height: 88rpx;
-    box-sizing: border-box;
-
-    .value {
-      height: 100%;
-    }
-
-    &.active .value {
-      color: #fd4a5f;
-      border-bottom: 4rpx solid #fd4a5f;
-      font-weight: bold;
-    }
+  .tab-item { display: inline-block; padding: 0 24rpx; text-align: center; height: 87rpx; line-height: 88rpx; box-sizing: border-box;
+    .value { height: 100%; }
+    &.active .value { color: #3c5a4b; border-bottom: 4rpx solid #3c5a4b; font-weight: bold; }
   }
-
-  /* 预约列表 */
-  .book-list {
-    padding-top: 20rpx;
-    line-height: 1;
-    background: #f7f7f7;
+  .book-list { padding: 20rpx; }
+  .book-item { background: #fff; border: 1rpx solid #e3e6e1; border-radius: 14rpx; padding: 24rpx; margin-bottom: 20rpx; }
+  .book-head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 16rpx; border-bottom: 1rpx solid #ebeef5; }
+  .store-name { font-size: 30rpx; font-weight: 600; color: #222825; }
+  .pill { font-size: 20rpx; padding: 4rpx 16rpx; border-radius: 20rpx; color: #5d6660; background: #f8f9f7;
+    &.status-A { color: #8a6d33; background: #f7f2e6; }
+    &.status-B { color: #3f5f7a; background: #ebf1f6; }
+    &.status-G, &.status-E { color: #3d6b50; background: #e9f2ec; }
+    &.status-C, &.status-F { color: #8a4a45; background: #f7eceb; }
   }
-
-  .book-item {
-    margin: 0rpx 10rpx 20rpx 10rpx;
-    padding: 30rpx;
-    background: #fff;
-    border-radius: 20rpx;
-    min-height: 280rpx;
-    border: solid 1rpx #f5f5f5;
-    &:last-child {
-      margin-bottom: 0;
-    }
-
-    .book-item-title {
-      font-size: 32rpx;
-      color: #333;
-      font-weight: bold;
-      line-height: 40rpx;
-    }
-    .book-content {
-        margin: 30rpx 0rpx 30rpx 0rpx;
-        .contacts {
-            margin-bottom: 20rpx;
-        }
-    }
-
-    .book-item-footer {
-      .btn {
-          width: 120rpx;
-          border-radius: 10rpx;
-          padding: 18rpx;
-          font-size: 28rpx;
-          color: #fff;
-          text-align: center;
-          align-items: center;
-          border: 1rpx solid #fff;
-          float: right;
-          border: solid 1rpx #fff;
-          margin-left: 10rpx;
-      }
-      .btn-operate {
-          background: linear-gradient(to right, #f9211c, #ff6335);
-      }
-      .btn-view {
-          background: $fuint-theme;
-      }
-    }
+  .book-content { padding: 16rpx 0; }
+  .row { display: flex; justify-content: space-between; font-size: 24rpx; color: #8a938c; padding: 6rpx 0;
+    .val { color: #222825; text-align: right; max-width: 70%; }
   }
+  .book-foot { display: flex; justify-content: space-between; align-items: center; padding-top: 16rpx; border-top: 1rpx solid #ebeef5; }
+  .code { font-size: 24rpx; font-family: monospace; letter-spacing: 2rpx; color: #3c5a4b; font-weight: 600; }
+  .ops { display: flex; gap: 12rpx; }
+  .btn { font-size: 22rpx; padding: 8rpx 20rpx; border-radius: 24rpx; border: 1rpx solid #cfd4cd; color: #5d6660; }
+  .btn-order { background: #3c5a4b; border-color: #3c5a4b; color: #fff; }
+  .btn-operate { color: #8a4a45; border-color: #e8d2cf; }
+  .no-book { text-align: center; padding: 100rpx 0; color: #8a938c; font-size: 26rpx; }
 </style>

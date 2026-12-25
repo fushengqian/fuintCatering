@@ -1,38 +1,30 @@
 package com.fuint.module.backendApi.controller.book;
 
-import com.fuint.common.dto.book.BookDto;
-import com.fuint.common.dto.book.BookTimeDto;
+import com.fuint.common.dto.book.BookSettingDto;
 import com.fuint.common.dto.system.AccountInfo;
 import com.fuint.common.enums.StatusEnum;
-import com.fuint.common.param.BookPage;
-import com.fuint.common.param.StatusParam;
-import com.fuint.common.service.BookCateService;
 import com.fuint.common.service.BookService;
-import com.fuint.common.service.SettingService;
 import com.fuint.common.service.StoreService;
+import com.fuint.common.service.TableService;
 import com.fuint.common.util.TokenUtil;
 import com.fuint.framework.exception.BusinessCheckException;
-import com.fuint.framework.pagination.PaginationResponse;
 import com.fuint.framework.web.BaseController;
 import com.fuint.framework.web.ResponseObject;
-import com.fuint.repository.model.MtBookCate;
 import com.fuint.repository.model.MtStore;
-import com.fuint.utils.StringUtil;
+import com.fuint.repository.model.MtTable;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.AllArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.text.ParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
- * 预约项目管理类controller
+ * 预约设置与容量管理controller
  *
  * Created by FSQ
  * CopyRight https://www.fuint.cn
@@ -43,141 +35,95 @@ import java.util.stream.Collectors;
 @RequestMapping(value = "/backendApi/book")
 public class BackendBookController extends BaseController {
 
-    /**
-     * 预约服务接口
-     */
     private BookService bookService;
 
-    /**
-     * 系统设置服务接口
-     * */
-    private SettingService settingService;
-
-    /**
-     * 店铺服务接口
-     */
     private StoreService storeService;
 
-    /**
-     * 预约分类服务接口
-     */
-    private BookCateService bookCateService;
+    private TableService tableService;
 
     /**
-     * 预约项目列表查询
+     * 获取门店预约设置与规则
      */
-    @Operation(summary="预约项目列表查询")
-    @RequestMapping(value = "/list", method = RequestMethod.GET)
+    @Operation(summary="获取门店预约设置与规则")
+    @RequestMapping(value = "/setting", method = RequestMethod.GET)
     @CrossOrigin
-    @PreAuthorize("@pms.hasPermission('book:index')")
-    public ResponseObject list(@ModelAttribute BookPage bookPage) throws BusinessCheckException {
+    @PreAuthorize("@pms.hasPermission('book:index') or @pms.hasPermission('table:index')")
+    public ResponseObject setting(@RequestParam(value = "storeId", required = false) Integer storeId) throws BusinessCheckException {
         AccountInfo accountInfo = TokenUtil.getAccountInfo();
-        if (accountInfo.getMerchantId() != null && accountInfo.getMerchantId() > 0) {
-            bookPage.setMerchantId(accountInfo.getMerchantId());
-        }
-        if (accountInfo.getStoreId() != null && accountInfo.getStoreId() > 0) {
-            bookPage.setStoreId(accountInfo.getStoreId());
-        }
-        PaginationResponse<BookDto> paginationResponse = bookService.queryBookListByPagination(bookPage);
+        Integer merchantId = accountInfo.getMerchantId() == null ? 0 : accountInfo.getMerchantId();
+        Integer currentStoreId = storeId != null && storeId > 0 ? storeId : (accountInfo.getStoreId() == null ? 0 : accountInfo.getStoreId());
 
-        List<MtStore> storeList = storeService.getActiveStoreList(accountInfo.getMerchantId(), accountInfo.getStoreId(), StatusEnum.ENABLED.getKey());
-        List<MtBookCate> cateList = bookCateService.getAvailableBookCate(accountInfo.getMerchantId(), accountInfo.getStoreId());
+        BookSettingDto setting = currentStoreId > 0 ? bookService.getBookSetting(merchantId, currentStoreId) : null;
+        if (setting == null) {
+            setting = new BookSettingDto();
+        }
+        Integer filterStoreId = accountInfo.getStoreId() != null && accountInfo.getStoreId() > 0 ? accountInfo.getStoreId() : null;
+        List<MtStore> storeList = storeService.getActiveStoreList(merchantId, filterStoreId, null);
 
         Map<String, Object> result = new HashMap<>();
-        result.put("dataList", paginationResponse);
-        result.put("imagePath", settingService.getUploadBasePath());
+        result.put("setting", setting);
+        result.put("storeId", currentStoreId);
         result.put("storeList", storeList);
-        result.put("cateList", cateList);
-
         return getSuccessResult(result);
     }
 
     /**
-     * 更新预约项目状态
+     * 保存门店预约设置与规则
      */
-    @Operation(summary="更新预约项目状态")
-    @RequestMapping(value = "/updateStatus", method = RequestMethod.POST)
+    @Operation(summary="保存门店预约设置与规则")
+    @RequestMapping(value = "/setting", method = RequestMethod.POST)
     @CrossOrigin
-    @PreAuthorize("@pms.hasPermission('book:index')")
-    public ResponseObject updateStatus(@RequestBody StatusParam params) throws BusinessCheckException, ParseException {
+    @PreAuthorize("@pms.hasPermission('book:index') or @pms.hasPermission('table:index')")
+    public ResponseObject saveSetting(@RequestParam(value = "storeId", required = false) Integer storeId,
+                                      @RequestBody BookSettingDto setting) throws BusinessCheckException {
         AccountInfo accountInfo = TokenUtil.getAccountInfo();
-        BookDto bookDto = bookService.getBookById(params.getId(), false);
-        if (bookDto == null) {
-            return getFailureResult(201);
+        Integer merchantId = accountInfo.getMerchantId() == null ? 0 : accountInfo.getMerchantId();
+        Integer currentStoreId = storeId != null && storeId > 0 ? storeId : (accountInfo.getStoreId() == null ? 0 : accountInfo.getStoreId());
+        if (currentStoreId <= 0) {
+            return getFailureResult(201, "请先选择门店");
         }
-
-        bookDto.setOperator(accountInfo.getAccountName());
-        bookDto.setStatus(params.getStatus());
-        bookService.updateBook(bookDto, accountInfo);
-
+        bookService.saveBookSetting(merchantId, currentStoreId, setting, accountInfo.getAccountName());
         return getSuccessResult(true);
     }
 
     /**
-     * 保存预约项目
+     * 释放超时未确认的预约单
      */
-    @Operation(summary="保存预约项目")
-    @RequestMapping(value = "/save", method = RequestMethod.POST)
+    @Operation(summary="释放超时未确认的预约单")
+    @RequestMapping(value = "/releaseExpired", method = RequestMethod.POST)
     @CrossOrigin
     @PreAuthorize("@pms.hasPermission('book:index')")
-    public ResponseObject saveHandler(@RequestBody BookDto bookDto) throws BusinessCheckException {
+    public ResponseObject releaseExpired(@RequestParam(value = "storeId", required = false) Integer storeId) {
         AccountInfo accountInfo = TokenUtil.getAccountInfo();
-        if (accountInfo.getMerchantId() == null || accountInfo.getMerchantId() < 1) {
-            getFailureResult(5002);
-        }
-        if (accountInfo.getStoreId() != null && accountInfo.getStoreId() > 0) {
-            bookDto.setStoreId(accountInfo.getStoreId());
-        }
-
-        bookDto.setMerchantId(accountInfo.getMerchantId());
-        bookDto.setOperator(accountInfo.getAccountName());
-        bookDto.setServiceDates(bookDto.getDates());
-        String timeStr = "";
-        if (bookDto.getTimes() != null && bookDto.getTimes().size() > 0) {
-            List<String> timeArr = new ArrayList<>();
-            for (BookTimeDto time : bookDto.getTimes()) {
-                if (StringUtil.isNotEmpty(time.getStartTime()) && StringUtil.isNotEmpty(time.getEndTime()) && StringUtil.isNotEmpty(time.getNum())) {
-                    String item = time.getStartTime() + "-" + time.getEndTime() + "-" + time.getNum();
-                    if (!timeArr.contains(item)) {
-                        timeArr.add(item);
-                    }
-                }
-            }
-            if (timeArr.size() > 0) {
-                timeStr = timeArr.stream().collect(Collectors.joining(","));
-                bookDto.setServiceTimes(timeStr);
-            }
-        }
-        bookDto.setServiceTimes(timeStr);
-        if (bookDto.getId() != null) {
-            bookService.updateBook(bookDto, accountInfo);
-        } else {
-            bookService.addBook(bookDto);
-        }
-
-        return getSuccessResult(true);
-    }
-
-    /**
-     * 获取预约项目详情
-     */
-    @Operation(summary="获取预约项目详情")
-    @RequestMapping(value = "/info/{id}", method = RequestMethod.GET)
-    @CrossOrigin
-    @PreAuthorize("@pms.hasPermission('book:index')")
-    public ResponseObject info(@PathVariable("id") Integer id) throws BusinessCheckException, ParseException {
-        AccountInfo accountInfo = TokenUtil.getAccountInfo();
-
-        BookDto bookDto = bookService.getBookById(id, false);
-        if (accountInfo.getMerchantId() != null && accountInfo.getMerchantId() > 0) {
-            if (!bookDto.getMerchantId().equals(accountInfo.getMerchantId())) {
-                return getFailureResult(1004);
-            }
-        }
-
+        Integer merchantId = accountInfo.getMerchantId() == null ? 0 : accountInfo.getMerchantId();
+        Integer currentStoreId = storeId != null && storeId > 0 ? storeId : (accountInfo.getStoreId() == null ? 0 : accountInfo.getStoreId());
+        int count = bookService.releaseExpired(merchantId, currentStoreId);
         Map<String, Object> result = new HashMap<>();
-        result.put("bookInfo", bookDto);
+        result.put("count", count);
+        return getSuccessResult(result);
+    }
 
+    /**
+     * 门店启用桌码列表（到店核销时分配桌码用，非会员端座位偏好）
+     */
+    @Operation(summary="门店启用桌码列表")
+    @RequestMapping(value = "/tables", method = RequestMethod.GET)
+    @CrossOrigin
+    @PreAuthorize("@pms.hasPermission('book:index')")
+    public ResponseObject tables(@RequestParam(value = "storeId", required = false) Integer storeId) {
+        AccountInfo accountInfo = TokenUtil.getAccountInfo();
+        Integer merchantId = accountInfo.getMerchantId() == null ? 0 : accountInfo.getMerchantId();
+        Integer currentStoreId = storeId != null && storeId > 0 ? storeId : (accountInfo.getStoreId() == null ? 0 : accountInfo.getStoreId());
+        List<MtTable> tableList = new ArrayList<>();
+        if (currentStoreId > 0) {
+            Map<String, Object> params = new HashMap<>();
+            params.put("merchantId", merchantId);
+            params.put("storeId", currentStoreId);
+            params.put("status", StatusEnum.ENABLED.getKey());
+            tableList = tableService.queryTableListByParams(params);
+        }
+        Map<String, Object> result = new HashMap<>();
+        result.put("tableList", tableList);
         return getSuccessResult(result);
     }
 }

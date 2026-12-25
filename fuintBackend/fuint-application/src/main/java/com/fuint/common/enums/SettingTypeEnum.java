@@ -19,7 +19,8 @@ public enum SettingTypeEnum {
     SERVICES("services", "服务配置"),
     THEME("theme", "主题配置"),
     TABBAR("tabbar", "底部导航配置"),
-    USER_PAGE("user_page", "个人中心配置");
+    USER_PAGE("user_page", "个人中心配置"),
+    BOOK("book", "预约配置");
 
     private String key;
 

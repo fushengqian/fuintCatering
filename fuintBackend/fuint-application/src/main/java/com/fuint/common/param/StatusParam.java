@@ -26,4 +26,10 @@ public class StatusParam implements Serializable {
     @NotBlank(message = "状态不能为空")
     private String status;
 
+    @Schema(description="到店核销时分配的桌码ID（可选）")
+    private Integer tableId;
+
+    @Schema(description="备注信息（可选）")
+    private String remark;
+
 }
