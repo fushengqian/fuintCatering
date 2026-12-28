@@ -163,8 +163,8 @@
   .summary-row { display: flex; justify-content: space-between; font-size: 26rpx; color: #5d6660; padding: 8rpx 0; .val { color: #222825; font-weight: 500; } }
   .field { margin-bottom: 20rpx; }
   .label { display: block; font-size: 22rpx; color: #5d6660; margin-bottom: 10rpx; }
-  .input { width: 100%; border: 1rpx solid #cfd4cd; border-radius: 10rpx; padding: 16rpx 20rpx; font-size: 26rpx; background: #fff; }
-  .textarea { width: 100%; height: 140rpx; border: 1rpx solid #cfd4cd; border-radius: 10rpx; padding: 16rpx 20rpx; font-size: 26rpx; background: #fff; }
+  .input { width: 100%; box-sizing: border-box; height: 88rpx; border: 1rpx solid #cfd4cd; border-radius: 10rpx; padding: 0 20rpx; font-size: 26rpx; background: #fff; }
+  .textarea { width: 100%; box-sizing: border-box; height: 140rpx; border: 1rpx solid #cfd4cd; border-radius: 10rpx; padding: 16rpx 20rpx; font-size: 26rpx; background: #fff; }
   .tip { font-size: 22rpx; color: #8a938c; line-height: 1.6; margin-top: 12rpx; }
   .err { font-size: 24rpx; color: #8a4a45; margin-top: 12rpx; }
   .ticket { text-align: center; }

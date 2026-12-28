@@ -205,7 +205,7 @@ public class BackendHomeController extends BaseController {
         LambdaQueryWrapper<MtOrder> verifyWrapper = Wrappers.lambdaQuery();
         verifyWrapper.eq(MtOrder::getPayStatus, PayStatusEnum.SUCCESS.getKey());
         verifyWrapper.eq(MtOrder::getConfirmStatus, YesOrNoEnum.NO.getKey());
-        verifyWrapper.eq(MtOrder::getType, OrderTypeEnum.GOODS.getKey());
+        verifyWrapper.in(MtOrder::getType, OrderTypeEnum.GOODS.getKey(), OrderTypeEnum.EXCHANGE.getKey());
         verifyWrapper.in(MtOrder::getOrderMode, OrderModeEnum.getStoreModeKeys());
         if (storeId != null && storeId > 0) {
             verifyWrapper.eq(MtOrder::getStoreId, storeId);

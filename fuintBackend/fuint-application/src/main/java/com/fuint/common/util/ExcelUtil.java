@@ -13,6 +13,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -185,7 +186,7 @@ public class ExcelUtil {
      * @param response
      * @param fileName  文件名（不含扩展名）
      * @param sheetName sheet名称
-     * @param head      表头（可多行，第一行即汇总标题行）
+     * @param head      表头（按行组织，可多行，第一行即汇总标题行）
      * @param rows      数据行
      */
     public static void exportXlsxWithHead(HttpServletResponse response, String fileName, String sheetName,
@@ -194,6 +195,27 @@ public class ExcelUtil {
         response.setCharacterEncoding("utf-8");
         String encodedFileName = URLEncoder.encode(fileName, StandardCharsets.UTF_8.name()).replaceAll("\\+", "%20");
         response.setHeader("Content-Disposition", "attachment;filename*=utf-8''" + encodedFileName + ".xlsx");
-        EasyExcel.write(response.getOutputStream()).head(head).sheet(sheetName).doWrite(rows);
+
+        // EasyExcel 的 head 按列组织（每列一个多行表头列表），且 initHeadRowNumber 会向内层列表 add 补齐行数，
+        // 因此需将按行传入的表头转为列式可变列表，避免 Arrays.asList 定长列表触发 UnsupportedOperationException。
+        List<List<String>> excelHead = new ArrayList<>();
+        int headRows = head == null ? 0 : head.size();
+        int headCols = 0;
+        if (head != null) {
+            for (List<String> rowCells : head) {
+                if (rowCells != null && rowCells.size() > headCols) {
+                    headCols = rowCells.size();
+                }
+            }
+        }
+        for (int col = 0; col < headCols; col++) {
+            List<String> column = new ArrayList<>(headRows);
+            for (int row = 0; row < headRows; row++) {
+                List<String> rowCells = head.get(row);
+                column.add(rowCells != null && col < rowCells.size() ? rowCells.get(col) : "");
+            }
+            excelHead.add(column);
+        }
+        EasyExcel.write(response.getOutputStream()).head(excelHead).sheet(sheetName).doWrite(rows);
     }
 }

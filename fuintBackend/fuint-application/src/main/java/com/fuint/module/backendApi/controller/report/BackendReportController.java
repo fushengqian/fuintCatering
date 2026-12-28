@@ -248,10 +248,11 @@ public class BackendReportController extends BaseController {
         }
         GoodsSalesReportDto reportDto = reportService.getGoodsSalesReport(accountInfo.getMerchantId(), storeIds, param.getStartTime(), param.getEndTime(), Constants.PAGE_NUMBER, Constants.MAX_ROWS);
 
-        String[] summaryTitle = { "总销售量", "总销售金额" };
+        String[] summaryTitle = { "总销售量", "总销售金额", "商品种类" };
         String[] summaryValue = {
                 objectConvertToString(reportDto.getTotalSalesCount()),
-                objectConvertToString(reportDto.getTotalSalesAmount())
+                objectConvertToString(reportDto.getTotalSalesAmount()),
+                objectConvertToString(reportDto.getTotal())
         };
         List<List<String>> head = new ArrayList<>();
         head.add(Arrays.asList(summaryTitle));

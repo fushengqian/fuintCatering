@@ -43,7 +43,7 @@
           <text v-else-if="order.status == OrderStatusEnum.REFUND.value">{{OrderStatusEnum.REFUND.name}}</text>
           <text v-else-if="order.status == OrderStatusEnum.COMPLETE.value">{{OrderStatusEnum.COMPLETE.name}}</text>
         </view>
-        <view class="verify-btn" v-if="order.orderMode !== 'express' && order.type == 'goods' && order.verifyCode && order.payStatus == 'B' && !order.tableInfo && ( !['C', 'H', 'G'].includes(order.status))" @click="handleShowVerifyPopup">
+        <view class="verify-btn" v-if="order.orderMode !== 'express' && (order.type == 'goods' || order.type == 'exchange') && order.verifyCode && order.payStatus == 'B' && !order.tableInfo && ( !['C', 'H', 'G'].includes(order.status))" @click="handleShowVerifyPopup">
           <u-icon name="scan" size="28" color="#333"></u-icon>
           <text>提取码</text>
         </view>
@@ -474,7 +474,7 @@
             app.setting = result.data
             app.isLoading = false
             // 待核销订单自动弹出核销二维码
-            if (app.order.orderMode !== 'express' && app.order.type == 'goods'
+            if (app.order.orderMode !== 'express' && (app.order.type == 'goods' || app.order.type == 'exchange')
                 && app.order.verifyCode && app.order.payStatus == 'B'
                 && !app.order.tableInfo && !['C', 'H', 'G'].includes(app.order.status)) {
               app.getVerifyQrCode()

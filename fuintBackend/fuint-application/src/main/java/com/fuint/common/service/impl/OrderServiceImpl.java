@@ -251,12 +251,12 @@ public class OrderServiceImpl extends ServiceImpl<MtOrderMapper, MtOrder> implem
             // 待核销
             payStatus = PayStatusEnum.SUCCESS.getKey();
             lambdaQueryWrapper.eq(MtOrder::getConfirmStatus, YesOrNoEnum.NO.getKey());
-            lambdaQueryWrapper.eq(MtOrder::getType, OrderTypeEnum.GOODS.getKey());
+            lambdaQueryWrapper.in(MtOrder::getType, OrderTypeEnum.GOODS.getKey(), OrderTypeEnum.EXCHANGE.getKey());
             lambdaQueryWrapper.in(MtOrder::getOrderMode, OrderModeEnum.getStoreModeKeys());
         } else if (dataType.equals("confirm")) {
             // 已核销
             payStatus = PayStatusEnum.SUCCESS.getKey();
-            lambdaQueryWrapper.eq(MtOrder::getType, OrderTypeEnum.GOODS.getKey());
+            lambdaQueryWrapper.in(MtOrder::getType, OrderTypeEnum.GOODS.getKey(), OrderTypeEnum.EXCHANGE.getKey());
             lambdaQueryWrapper.eq(MtOrder::getConfirmStatus, YesOrNoEnum.YES.getKey());
             lambdaQueryWrapper.in(MtOrder::getOrderMode, OrderModeEnum.getStoreModeKeys());
         } else if (dataType.equals("unShipped")) {
@@ -3245,7 +3245,7 @@ public class OrderServiceImpl extends ServiceImpl<MtOrderMapper, MtOrder> implem
         lambdaQueryWrapper.ne(MtOrder::getStatus, OrderStatusEnum.DELETED.getKey());
         lambdaQueryWrapper.eq(MtOrder::getPayStatus, PayStatusEnum.SUCCESS.getKey());
         lambdaQueryWrapper.eq(MtOrder::getConfirmStatus, YesOrNoEnum.NO.getKey());
-        lambdaQueryWrapper.eq(MtOrder::getType, OrderTypeEnum.GOODS.getKey());
+        lambdaQueryWrapper.in(MtOrder::getType, OrderTypeEnum.GOODS.getKey(), OrderTypeEnum.EXCHANGE.getKey());
         lambdaQueryWrapper.in(MtOrder::getOrderMode, OrderModeEnum.getStoreModeKeys());
         lambdaQueryWrapper.eq(MtOrder::getMerchantId, merchantId);
         if (storeId != null && storeId > 0) {
